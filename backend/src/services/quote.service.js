@@ -86,7 +86,7 @@ export async function quoteStay(client, input, { checkAvailability = true } = {}
     baseMinor: Number(plan.base_price_minor),
     discountPercent: plan.discount_percent,
     taxPercent: plan.tax_percent,
-    });
+  });
   const nightlyRows = nights.map((date) => ({ date, ...components }));
   const totals = quoteNights(nightlyRows, rooms);
   const total = totals.subtotal - totals.discount + totals.taxes + totals.fees;
@@ -119,6 +119,8 @@ export async function quoteStay(client, input, { checkAvailability = true } = {}
       timeZone: hotel.time_zone,
       imageUrl: cover,
       checkInAt: checkInAt.toISOString(),
+      checkInTime: hotel.check_in_time ? hotel.check_in_time.slice(0, 5) : '14:00',
+      checkOutTime: hotel.check_out_time ? hotel.check_out_time.slice(0, 5) : '11:00',
     },
     room: { id: room.id, name: room.name, maxAdults: room.max_adults, maxChildren: room.max_children, maxOccupancy: room.max_occupancy },
     ratePlan: {

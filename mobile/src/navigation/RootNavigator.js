@@ -12,6 +12,7 @@ import BookingConfirmationScreen from '../screens/BookingConfirmationScreen.js';
 import BookingDetailsScreen from '../screens/BookingDetailsScreen.js';
 import EditProfileScreen from '../screens/EditProfileScreen.js';
 import NotificationsScreen from '../screens/NotificationsScreen.js';
+import OffersScreen from '../screens/OffersScreen.js';
 import AssistantScreen from '../screens/AssistantScreen.js';
 import { AssistantLauncher, shouldShowAssistantLauncher } from '../components/assistant/AssistantLauncher.js';
 import { colors } from '../theme/colors.js';
@@ -57,6 +58,7 @@ export function RootNavigator() {
         <Stack.Screen name="BookingDetails" component={BookingDetailsScreen} options={{ ...headerOptions, headerShown: true, title: 'Trip details' }} />
         <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ ...headerOptions, headerShown: true, title: 'Edit profile' }} />
         <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ ...headerOptions, headerShown: true, title: 'Notifications' }} />
+        <Stack.Screen name="Offers" component={OffersScreen} options={{ ...headerOptions, headerShown: true, title: 'Offers for you' }} />
         <Stack.Screen name="Assistant" component={AssistantScreen} options={{ headerShown: false, presentation: 'modal', animation: 'slide_from_bottom' }} />
       </Stack.Navigator>
       {shouldShowAssistantLauncher(routeName) && <AssistantLauncher routeName={routeName} onPress={() => navigationRef.navigate('Assistant')} />}

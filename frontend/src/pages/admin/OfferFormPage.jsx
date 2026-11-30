@@ -169,12 +169,12 @@ export function OfferFormPage() {
         saved = await adminApi.uploadCouponImage(saved.id, imageFile, setImageProgress);
       }
       toast.success(isNew ? 'Coupon created' : 'Coupon updated');
-      navigate(`/admin/offers/${saved.id}`, { replace: true });
+      navigate('/admin/offers', { replace: true });
     } catch (err) {
       const message = normalizeError(err).message;
       if (saved && isNew) {
         toast.error(`Coupon created, but its image could not be uploaded: ${message}`);
-        navigate(`/admin/offers/${saved.id}`, { replace: true });
+        navigate('/admin/offers', { replace: true });
       } else {
         toast.error(message);
       }
@@ -215,13 +215,13 @@ export function OfferFormPage() {
       </div>
     );
   }
-  if (!coupon) return <Skeleton className="h-96" />;
+  if (!coupon || (!isNew && !coupon.id)) return <Skeleton className="h-96" />;
 
   return (
     <div className="space-y-6">
       <BackLink to="/admin/offers">Back to offers</BackLink>
       <PageHeader
-        title={isNew ? 'New coupon' : coupon.code}
+        title={isNew ? 'New coupon' : (coupon.code || 'Coupon')}
         description={isNew ? 'Create a discount code customers can apply at checkout.' : 'Edit this coupon and review how it has been used.'}
         actions={!isNew && (
           <>
@@ -426,25 +426,25 @@ export function OfferFormPage() {
         </div>
       </form>
 
-      {!isNew && (
+      {!isNew && coupon?.usage && (
         <Card>
           <CardHeader><CardTitle>Usage analytics</CardTitle></CardHeader>
           <CardContent className="pt-0">
             <div className="mb-4 grid grid-cols-3 gap-4">
               <div className="rounded-[var(--radius-control)] border border-[var(--border-subtle)] p-3">
                 <p className="text-xs text-[var(--text-muted)]">Confirmed uses</p>
-                <p className="text-xl font-semibold text-[var(--text-strong)]">{coupon.usage.confirmedCount}</p>
+                <p className="text-xl font-semibold text-[var(--text-strong)]">{coupon.usage?.confirmedCount ?? 0}</p>
               </div>
               <div className="rounded-[var(--radius-control)] border border-[var(--border-subtle)] p-3">
                 <p className="text-xs text-[var(--text-muted)]">In progress</p>
-                <p className="text-xl font-semibold text-[var(--text-strong)]">{coupon.usage.pendingCount}</p>
+                <p className="text-xl font-semibold text-[var(--text-strong)]">{coupon.usage?.pendingCount ?? 0}</p>
               </div>
               <div className="rounded-[var(--radius-control)] border border-[var(--border-subtle)] p-3">
                 <p className="text-xs text-[var(--text-muted)]">Total discount given</p>
-                <p className="text-xl font-semibold text-[var(--text-strong)]">{formatMoney(coupon.usage.totalDiscountMinor)}</p>
+                <p className="text-xl font-semibold text-[var(--text-strong)]">{formatMoney(coupon.usage?.totalDiscountMinor ?? 0)}</p>
               </div>
             </div>
-            {coupon.recentUsages.length === 0 ? (
+            {(coupon.recentUsages?.length ?? 0) === 0 ? (
               <p className="text-sm text-[var(--text-muted)]">Not used yet.</p>
             ) : (
               <Table minWidth="480px">
@@ -457,7 +457,7 @@ export function OfferFormPage() {
                   </tr>
                 </TableHeader>
                 <TableBody>
-                  {coupon.recentUsages.map((u) => (
+                  {(coupon.recentUsages ?? []).map((u) => (
                     <TableRow key={u.id}>
                       <TableCell>
                         <p className="font-medium text-[var(--text-strong)]">{u.customerName || u.customerEmail}</p>

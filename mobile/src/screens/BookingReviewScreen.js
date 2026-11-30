@@ -21,7 +21,7 @@ import { HoldCountdown } from '../components/HoldCountdown.js';
 import { StatusBadge } from '../components/StatusBadge.js';
 import { bookingsApi } from '../api/bookingsApi.js';
 import { paymentsApi } from '../api/paymentsApi.js';
-import { formatMoneyMinor, formatStayDate, summarizeOccupancy } from '../utils/format.js';
+import { formatMoneyMinor, formatStayDate, formatTime12Hour, summarizeOccupancy } from '../utils/format.js';
 import { MEAL_PLAN_LABEL } from '../constants/booking.js';
 import { colors } from '../theme/colors.js';
 import { radius, shadow, spacing, typography } from '../theme/spacing.js';
@@ -309,14 +309,16 @@ export default function BookingReviewScreen({ route, navigation }) {
               <View style={styles.stayDateBlock}>
                 <Text style={styles.metaLabel}>CHECK-IN</Text>
                 <Text style={styles.dateValue}>{formatStayDate(stay.checkIn, { day: 'numeric', month: 'short', year: 'numeric' })}</Text>
+                <Text style={styles.timeSubtext}>After {formatTime12Hour(hotel.checkInTime || '14:00')}</Text>
               </View>
               <View style={styles.stayNightsPill}>
                 <Text style={styles.stayNightsText}>{stay.nights || 1} Night{stay.nights === 1 ? '' : 's'}</Text>
                 <Ionicons name="arrow-forward" size={12} color={colors.brand600} />
               </View>
-              <View style={styles.stayDateBlock}>
-                <Text style={styles.metaLabel}>CHECK-OUT</Text>
-                <Text style={styles.dateValue}>{formatStayDate(stay.checkOut, { day: 'numeric', month: 'short', year: 'numeric' })}</Text>
+              <View style={[styles.stayDateBlock, styles.stayDateBlockRight]}>
+                <Text style={[styles.metaLabel, styles.alignRight]}>CHECK-OUT</Text>
+                <Text style={[styles.dateValue, styles.alignRight]}>{formatStayDate(stay.checkOut, { day: 'numeric', month: 'short', year: 'numeric' })}</Text>
+                <Text style={[styles.timeSubtext, styles.alignRight]}>Before {formatTime12Hour(hotel.checkOutTime || '11:00')}</Text>
               </View>
             </View>
 
@@ -733,8 +735,11 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   stayDateBlock: { gap: 2 },
+  stayDateBlockRight: { alignItems: 'flex-end' },
   metaLabel: { ...typography.tiny, color: colors.textMuted, letterSpacing: 0.5 },
   dateValue: { ...typography.bodyStrong, color: colors.textStrong },
+  timeSubtext: { ...typography.tiny, color: colors.textMuted, fontSize: 11, fontWeight: '500', marginTop: 1 },
+  alignRight: { textAlign: 'right' },
   stayNightsPill: {
     flexDirection: 'row',
     alignItems: 'center',

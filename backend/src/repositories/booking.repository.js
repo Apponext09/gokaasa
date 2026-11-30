@@ -37,6 +37,7 @@ export const bookingRepository = {
       `SELECT h.id, h.slug, h.name, h.address_line, h.area, h.city, h.country_code, h.time_zone,
               h.pets_allowed,
               h.check_in_time::text AS check_in_time,
+              h.check_out_time::text AS check_out_time,
               (SELECT i.storage_key FROM hotel_images i WHERE i.hotel_id = h.id AND i.deleted_at IS NULL
                 ORDER BY i.is_cover DESC, i.sort_order ASC, i.id ASC LIMIT 1) AS cover_storage_key,
               (SELECT i.source_url FROM hotel_images i WHERE i.hotel_id = h.id AND i.deleted_at IS NULL

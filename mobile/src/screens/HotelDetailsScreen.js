@@ -193,8 +193,18 @@ export default function HotelDetailsScreen({ route, navigation }) {
 
           {(hotel.checkInTime || hotel.checkOutTime) && (
             <View style={styles.timesRow}>
-              {hotel.checkInTime && <Text style={styles.caption}>Check-in from {formatTime12Hour(hotel.checkInTime)}</Text>}
-              {hotel.checkOutTime && <Text style={styles.caption}>Check-out before {formatTime12Hour(hotel.checkOutTime)}</Text>}
+              {hotel.checkInTime && (
+                <View style={styles.timeBlock}>
+                  <Text style={styles.timeLabel}>Check-in</Text>
+                  <Text style={styles.timeValue}>{formatTime12Hour(hotel.checkInTime)}</Text>
+                </View>
+              )}
+              {hotel.checkOutTime && (
+                <View style={styles.timeBlock}>
+                  <Text style={styles.timeLabel}>Check-out</Text>
+                  <Text style={styles.timeValue}>{formatTime12Hour(hotel.checkOutTime)}</Text>
+                </View>
+              )}
             </View>
           )}
 
@@ -307,7 +317,10 @@ const styles = StyleSheet.create({
   caption: { ...typography.caption, color: colors.textMuted },
   captionMuted: { ...typography.caption, color: colors.textMuted, fontStyle: 'italic' },
   description: { ...typography.body, color: colors.textBody },
-  timesRow: { flexDirection: 'row', gap: spacing.lg },
+  timesRow: { flexDirection: 'row', gap: spacing.xl },
+  timeBlock: { gap: 2 },
+  timeLabel: { ...typography.tiny, color: colors.textMuted, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
+  timeValue: { ...typography.bodyStrong, color: colors.textStrong },
   section: { marginTop: spacing.md, gap: spacing.xs, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.borderSubtle },
   sectionTitle: { ...typography.h2, color: colors.textStrong, marginBottom: spacing.xs },
   amenityGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },

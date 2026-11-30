@@ -10,7 +10,7 @@ import { FadeSlideIn } from '../components/FadeSlideIn.js';
 import { HoldCountdown } from '../components/HoldCountdown.js';
 import { StaySearchBar } from '../components/StaySearchBar.js';
 import { bookingsApi } from '../api/bookingsApi.js';
-import { formatMoneyMinor, formatCountdown, occupancyLabel } from '../utils/format.js';
+import { formatMoneyMinor, formatCountdown, formatStayDate, formatTime12Hour, occupancyLabel } from '../utils/format.js';
 import { MEAL_PLAN_LABEL } from '../constants/booking.js';
 import { useAuth } from '../context/AuthContext.js';
 import { useBookingSearch } from '../context/BookingSearchContext.js';
@@ -313,7 +313,7 @@ export default function BookingScreen({ route, navigation }) {
 
       // 2. Release previous hold fallback
       if (activeHoldId && activeHoldId !== newHold.id) {
-        bookingsApi.release(activeHoldId).catch(() => {});
+        bookingsApi.release(activeHoldId).catch(() => { });
       }
 
       // 3. Update active hold
@@ -417,7 +417,11 @@ export default function BookingScreen({ route, navigation }) {
             <Text style={styles.caption}>{MEAL_PLAN_LABEL[hold.quote.ratePlan.mealPlan] ?? ''}</Text>
             <View style={styles.summaryFactRow}>
               <Ionicons name="calendar-outline" size={14} color={colors.textMuted} />
-              <Text style={styles.caption}>{stay.checkIn} → {stay.checkOut} · {stay.nights} night{stay.nights === 1 ? '' : 's'}</Text>
+              <Text style={styles.caption}>{formatStayDate(stay.checkIn)} → {formatStayDate(stay.checkOut)} · {stay.nights} night{stay.nights === 1 ? '' : 's'}</Text>
+            </View>
+            <View style={styles.summaryFactRow}>
+              <Ionicons name="time-outline" size={14} color={colors.textMuted} />
+              <Text style={styles.timeCaption} numberOfLines={1}>Check-in from {formatTime12Hour(hold.quote?.hotel?.checkInTime || '14:00')} · Check-out before {formatTime12Hour(hold.quote?.hotel?.checkOutTime || '11:00')}</Text>
             </View>
             <View style={styles.summaryFactRow}>
               <Ionicons name="people-outline" size={14} color={colors.textMuted} />
@@ -750,6 +754,7 @@ const styles = StyleSheet.create({
   },
   hotelName: { ...typography.h1, color: colors.textStrong },
   caption: { ...typography.caption, color: colors.textMuted },
+  timeCaption: { ...typography.caption, color: colors.textMuted, fontSize: 11, flexShrink: 1 },
   divider: { height: 1, backgroundColor: colors.borderSubtle, marginVertical: spacing.sm },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
   totalValue: { ...typography.bodyStrong, color: colors.textStrong },

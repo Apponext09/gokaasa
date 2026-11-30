@@ -1,4 +1,5 @@
 import { render, screen, waitFor, fireEvent } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import RoomSelectionScreen from '../../src/screens/RoomSelectionScreen.js';
 
 jest.mock('../../src/api/hotelsApi.js', () => ({
@@ -202,5 +203,172 @@ describe('RoomSelectionScreen rate-plan selection', () => {
     await waitFor(() => expect(navigation.navigate).toHaveBeenCalledWith('Booking', {
       holdId: 555, hotelName: 'Abbot Hotel', roomName: 'Deluxe Room', planName: 'Room only',
     }));
+  });
+
+  test('when multiple rooms exist, clicking Select on one room only shows loading on that room and disables other buttons without spinning', async () => {
+    const TWO_ROOMS_AVAILABILITY = {
+      ...AVAILABILITY,
+      roomTypes: [
+        {
+          id: 10,
+          roomCode: 'DLX',
+          name: 'Deluxe Room',
+          available: true,
+          availableRooms: 2,
+          ratePlans: [
+            {
+              ratePlanId: 101,
+              name: 'Deluxe Plan',
+              mealPlan: 'ROOM_ONLY',
+              refundable: true,
+              pricePerNight: 500000,
+              rooms: 1,
+              nights: 2,
+              subtotal: 1000000,
+              discount: 0,
+              taxes: 100000,
+              fees: 0,
+              finalAmount: 1100000,
+            },
+          ],
+        },
+        {
+          id: 20,
+          roomCode: 'SUP',
+          name: 'Superior Room',
+          available: true,
+          availableRooms: 3,
+          ratePlans: [
+            {
+              ratePlanId: 201,
+              name: 'Superior Plan',
+              mealPlan: 'BREAKFAST',
+              refundable: true,
+              pricePerNight: 700000,
+              rooms: 1,
+              nights: 2,
+              subtotal: 1400000,
+              discount: 0,
+              taxes: 140000,
+              fees: 0,
+              finalAmount: 1540000,
+            },
+          ],
+        },
+      ],
+    };
+
+    hotelsApi.availability.mockResolvedValue(TWO_ROOMS_AVAILABILITY);
+
+    let resolveHold;
+    const holdPromise = new Promise((resolve) => {
+      resolveHold = resolve;
+    });
+    bookingsApi.createHold.mockReturnValue(holdPromise);
+
+    await renderScreen();
+    await waitFor(() => expect(screen.getByText('Deluxe Room')).toBeTruthy());
+    expect(screen.getByText('Superior Room')).toBeTruthy();
+
+    const selectButtons = screen.getAllByRole('button', { name: 'Select' });
+    expect(selectButtons).toHaveLength(2);
+
+    // Both buttons initially idle
+    expect(selectButtons[0].props.accessibilityState.busy).toBe(false);
+    expect(selectButtons[0].props.accessibilityState.disabled).toBe(false);
+    expect(selectButtons[1].props.accessibilityState.busy).toBe(false);
+    expect(selectButtons[1].props.accessibilityState.disabled).toBe(false);
+
+    // Click select on the first room (Deluxe Room)
+    fireEvent.press(selectButtons[0]);
+
+    // Room 1 should be busy (loading spinner), Room 2 should NOT be busy (no spinner), but disabled
+    await waitFor(() => {
+      expect(selectButtons[0].props.accessibilityState.busy).toBe(true);
+      expect(selectButtons[1].props.accessibilityState.busy).toBe(false);
+      expect(selectButtons[1].props.accessibilityState.disabled).toBe(true);
+    });
+
+    // Visually: Deluxe room replaced "Select" with a spinner, Superior room still says "Select"
+    expect(screen.getAllByText('Select')).toHaveLength(1);
+
+    // Resolve the hold
+    resolveHold({ id: 999 });
+  });
+
+  test('when createHold fails, the error is displayed and both buttons are restored to normal', async () => {
+    const TWO_ROOMS_AVAILABILITY = {
+      ...AVAILABILITY,
+      roomTypes: [
+        {
+          id: 10,
+          roomCode: 'DLX',
+          name: 'Deluxe Room',
+          available: true,
+          availableRooms: 2,
+          ratePlans: [
+            {
+              ratePlanId: 101,
+              name: 'Deluxe Plan',
+              mealPlan: 'ROOM_ONLY',
+              refundable: true,
+              pricePerNight: 500000,
+              rooms: 1,
+              nights: 2,
+              subtotal: 1000000,
+              discount: 0,
+              taxes: 100000,
+              fees: 0,
+              finalAmount: 1100000,
+            },
+          ],
+        },
+        {
+          id: 20,
+          roomCode: 'SUP',
+          name: 'Superior Room',
+          available: true,
+          availableRooms: 3,
+          ratePlans: [
+            {
+              ratePlanId: 201,
+              name: 'Superior Plan',
+              mealPlan: 'BREAKFAST',
+              refundable: true,
+              pricePerNight: 700000,
+              rooms: 1,
+              nights: 2,
+              subtotal: 1400000,
+              discount: 0,
+              taxes: 140000,
+              fees: 0,
+              finalAmount: 1540000,
+            },
+          ],
+        },
+      ],
+    };
+
+    hotelsApi.availability.mockResolvedValue(TWO_ROOMS_AVAILABILITY);
+    bookingsApi.createHold.mockRejectedValue(new Error('Room hold expired or unavailable'));
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+
+    await renderScreen();
+    await waitFor(() => expect(screen.getByText('Deluxe Room')).toBeTruthy());
+
+    const selectButtons = screen.getAllByRole('button', { name: 'Select' });
+    fireEvent.press(selectButtons[0]);
+
+    // After failure, Alert is shown, and both buttons reset to enabled and not busy
+    await waitFor(() => {
+      expect(alertSpy).toHaveBeenCalledWith('Unable to reserve', 'Room hold expired or unavailable');
+      expect(selectButtons[0].props.accessibilityState.busy).toBe(false);
+      expect(selectButtons[0].props.accessibilityState.disabled).toBe(false);
+      expect(selectButtons[1].props.accessibilityState.busy).toBe(false);
+      expect(selectButtons[1].props.accessibilityState.disabled).toBe(false);
+    });
+
+    expect(screen.getAllByText('Select')).toHaveLength(2);
+    alertSpy.mockRestore();
   });
 });

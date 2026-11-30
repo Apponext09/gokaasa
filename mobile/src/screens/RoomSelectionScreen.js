@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../components/ScreenContainer.js';
@@ -57,7 +57,7 @@ function BreakdownRow({ label, value, tone, strong }) {
  * the website's RoomOffers.jsx#RatePlanRow field-for-field, including the exact free-cancellation
  * definition (refundable AND a policy AND not non-refundable AND a full 100% refund window).
  */
-function RatePlanRow({ plan, onSelect, holdBusy, isHeld }) {
+function RatePlanRow({ plan, onSelect, isSelecting, disabled, isHeld }) {
   const [open, setOpen] = useState(false);
   const cancelText = plan.cancellationPolicy?.description ?? 'Cancellation terms are not set for this rate.';
   const freeCancel = plan.refundable && plan.cancellationPolicy && !plan.cancellationPolicy.isNonRefundable && plan.cancellationPolicy.refundPercent === 100;
@@ -93,7 +93,14 @@ function RatePlanRow({ plan, onSelect, holdBusy, isHeld }) {
         {isHeld ? (
           <AppButton title="Held by another" size="sm" disabled style={styles.selectButton} />
         ) : (
-          <AppButton title="Select" size="sm" loading={holdBusy} onPress={() => onSelect(plan)} style={styles.selectButton} />
+          <AppButton
+            title="Select"
+            size="sm"
+            loading={isSelecting}
+            disabled={disabled}
+            onPress={() => onSelect(plan)}
+            style={styles.selectButton}
+          />
         )}
       </View>
 
@@ -116,7 +123,7 @@ function RatePlanRow({ plan, onSelect, holdBusy, isHeld }) {
 /** One room type: its own photo gallery (with the same dots/count treatment as HotelDetailsScreen, for a
  * consistent gallery language across the app), real facts (size, bed, view, occupancy, amenities), and
  * every sellable rate plan. */
-function RoomCard({ room, onSelect, holdBusy }) {
+function RoomCard({ room, onSelect, selectingPlanId }) {
   const { width } = useWindowDimensions();
   const cardWidth = width - CONTENT_PADDING * 2;
   const [activeImage, setActiveImage] = useState(0);
@@ -177,9 +184,21 @@ function RoomCard({ room, onSelect, holdBusy }) {
         {scarce && !isHeld && <StatusBadge label={`Only ${room.availableRooms} room${room.availableRooms === 1 ? '' : 's'} left`} tone="warning" />}
 
         {room.ratePlans?.length > 0 ? (
-          room.ratePlans.map((plan) => (
-            <RatePlanRow key={plan.ratePlanId} plan={plan} onSelect={(p) => onSelect(room, p)} holdBusy={holdBusy} isHeld={isHeld} />
-          ))
+          room.ratePlans.map((plan) => {
+            const targetId = `${room.id}:${plan.ratePlanId}`;
+            const isSelecting = selectingPlanId === targetId;
+            const disabled = Boolean(selectingPlanId && !isSelecting);
+            return (
+              <RatePlanRow
+                key={plan.ratePlanId}
+                plan={plan}
+                onSelect={(p) => onSelect(room, p)}
+                isSelecting={isSelecting}
+                disabled={disabled}
+                isHeld={isHeld}
+              />
+            );
+          })
         ) : isHeld ? (
           <View style={styles.heldNoticeRow}>
             <Text style={styles.caption}>Another guest is currently holding this room. If their reservation is not completed, it will become available again.</Text>
@@ -201,7 +220,7 @@ export default function RoomSelectionScreen({ route, navigation }) {
   const { isAuthenticated } = useAuth();
   const searchCtx = useBookingSearch();
   const [state, setState] = useState({ status: 'loading', data: null, error: null });
-  const [holdBusy, setHoldBusy] = useState(false);
+  const [selectingPlanId, setSelectingPlanId] = useState(null);
 
   // Local stay state — updated when user taps Apply on the StaySearchBar
   const [stayCheckIn, setStayCheckIn] = useState(checkIn ?? searchCtx.checkIn);
@@ -226,11 +245,13 @@ export default function RoomSelectionScreen({ route, navigation }) {
   };
 
   const selectRatePlan = async (room, plan) => {
+    if (selectingPlanId) return;
     if (!isAuthenticated) {
       navigation.navigate('Auth', { screen: 'Login' });
       return;
     }
-    setHoldBusy(true);
+    const targetId = `${room.id}:${plan.ratePlanId}`;
+    setSelectingPlanId(targetId);
     try {
       const hold = await bookingsApi.createHold({
         hotelId,
@@ -243,9 +264,9 @@ export default function RoomSelectionScreen({ route, navigation }) {
       });
       navigation.navigate('Booking', { holdId: hold.id, hotelName, roomName: room.name, planName: plan.name });
     } catch (err) {
-      setState((s) => ({ ...s, error: err.message }));
+      Alert.alert('Unable to reserve', err.message || 'Room could not be held. Please try again.');
     } finally {
-      setHoldBusy(false);
+      setSelectingPlanId(null);
     }
   };
 
@@ -285,7 +306,7 @@ export default function RoomSelectionScreen({ route, navigation }) {
 
         {!isRefetching && displayRooms.map((room, index) => (
           <FadeSlideIn key={room.id} delay={index * 60}>
-            <RoomCard room={room} onSelect={selectRatePlan} holdBusy={holdBusy} />
+            <RoomCard room={room} onSelect={selectRatePlan} selectingPlanId={selectingPlanId} />
           </FadeSlideIn>
         ))}
 

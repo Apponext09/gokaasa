@@ -30,7 +30,8 @@ export default function ProfileScreen({ navigation }) {
           <MenuRow icon="create-outline" label="Edit profile" onPress={() => navigation.navigate('EditProfile')} />
           <MenuRow icon="notifications-outline" label="Notifications" onPress={() => navigation.navigate('Notifications')} />
           <MenuRow icon="briefcase-outline" label="My Trips" onPress={() => navigation.navigate('Main', { screen: 'MyTrips' })} />
-          <MenuRow icon="heart-outline" label="Wishlist" onPress={() => navigation.navigate('Main', { screen: 'Wishlist' })} last />
+          <MenuRow icon="heart-outline" label="Wishlist" onPress={() => navigation.navigate('Main', { screen: 'Wishlist' })} />
+          <MenuRow icon="pricetag-outline" label="Offers for you" onPress={() => navigation.navigate('Offers')} last />
         </FadeSlideIn>
 
         <AppButton title="Log out" variant="secondary" icon={<Ionicons name="log-out-outline" size={18} color={colors.textStrong} />} onPress={logout} style={styles.logout} />

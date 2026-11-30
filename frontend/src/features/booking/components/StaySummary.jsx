@@ -1,6 +1,7 @@
-import { Bed, CalendarDays, MapPin, ShieldCheck, Users } from 'lucide-react';
+import { Bed, CalendarDays, Clock, MapPin, ShieldCheck, Users } from 'lucide-react';
 import { SafeImage } from '@/components/shared/SafeImage.jsx';
 import { formatMoneyMinor, formatStayDate, occupancyLabel } from '../bookingFormat.js';
+import { formatTime12Hour } from '@/features/hotels/hotelTime.js';
 
 /** The booking's facts and price breakdown. Shown from the server's quote, never from the browser's own numbers. */
 export function StaySummary({ quote, petsCount, pets = [], className = '' }) {
@@ -37,10 +38,16 @@ export function StaySummary({ quote, petsCount, pets = [], className = '' }) {
             <div>
               <dt className="sr-only">Dates</dt>
               <dd className="font-medium text-[var(--text-strong)]">
-                {formatStayDate(stay.checkIn)} → {formatStayDate(stay.checkOut)}
+                {formatStayDate(stay.checkIn)} → {formatStayDate(stay.checkOut)} · {stay.nights} night{stay.nights === 1 ? '' : 's'}
               </dd>
-              <dd className="text-[var(--text-muted)]">
-                {stay.nights} night{stay.nights === 1 ? '' : 's'} · check-in from {hotel.checkInAt ? new Date(hotel.checkInAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: hotel.timeZone }) : '2:00 PM'}
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+            <div>
+              <dt className="sr-only">Check-in and Check-out</dt>
+              <dd className="text-xs text-[var(--text-body)] whitespace-nowrap">
+                Check-in from {formatTime12Hour(hotel.checkInTime || (hotel.checkInAt ? new Date(hotel.checkInAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: hotel.timeZone }) : '14:00'))} · Check-out before {formatTime12Hour(hotel.checkOutTime || '11:00')}
               </dd>
             </div>
           </div>
