@@ -136,13 +136,25 @@ function useHotelJsonLd(hotel) {
     const latitude = toNumberOrNull(hotel.latitude);
     const longitude = toNumberOrNull(hotel.longitude);
 
+    const toAbsoluteUrl = (url) => {
+      if (!url) return null;
+      return /^https?:\/\//i.test(url) ? url : `${window.location.origin}${url.startsWith('/') ? '' : '/'}${url}`;
+    };
+
+    const hotelUrl = hotel.city && hotel.slug
+      ? `${window.location.origin}/hotels/${slugifyPlace(hotel.city)}/${hotel.slug}`
+      : window.location.href;
+
     const data = {
       '@context': 'https://schema.org',
       '@type': 'Hotel',
+      url: hotelUrl,
       name: hotel.name,
       description: hotel.description ?? undefined,
+      checkinTime: hotel.checkInTime ?? undefined,
+      checkoutTime: hotel.checkOutTime ?? undefined,
       image: hotel.images
-        ?.map((i) => i.url)
+        ?.map((i) => toAbsoluteUrl(i.url))
         .filter(Boolean)
         .slice(0, 5),
 

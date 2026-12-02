@@ -1,0 +1,19 @@
+User-agent: *
+Allow: /
+
+# Private, auth, checkout, and staff routes should not be indexed
+Disallow: /admin
+Disallow: /api/
+Disallow: /booking/
+Disallow: /my-trips
+Disallow: /profile
+Disallow: /notifications
+Disallow: /wishlist
+Disallow: /partner/documents
+Disallow: /partner/status
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+
+Sitemap: https://gokaasa.com/sitemap.xml

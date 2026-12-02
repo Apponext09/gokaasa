@@ -37,15 +37,9 @@ function offerBadgeFor(row, offers, { subtotalMinor, nights = null, checkIn = nu
   return best ? { code: best.code, discountMinor: best.discountMinor, discountPercent: best.discountPercent } : null;
 }
 
-/** "Taj Lands End Mumbai" -> "taj-lands-end-mumbai". The same rule is used for URLs and for matching. */
-export function slugifyPlace(value) {
-  return String(value ?? '')
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
+import { slugifyPlace } from '../utils/slug.js';
+
+export { slugifyPlace };
 
 const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
 export const countryName = (code) => {

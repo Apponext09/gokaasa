@@ -8,6 +8,7 @@ import { apiRouter } from './routes/index.js';
 import { apiLimiter } from './middleware/rateLimiters.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 import { getStorage } from './storage/index.js';
+import { generateSitemapXml } from './services/sitemap.service.js';
 
 export function createApp() {
   const app = express();
@@ -52,6 +53,15 @@ export function createApp() {
       res.status(503).json({ status: 'degraded', database: 'down' });
     }
   });
+
+  const handleSitemap = async (_req, res) => {
+    const xml = await generateSitemapXml({ baseUrl: config.frontendUrl });
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=900');
+    return res.send(xml);
+  };
+  app.get('/sitemap.xml', handleSitemap);
+  app.get('/api/sitemap.xml', handleSitemap);
 
   app.use('/api', apiLimiter, apiRouter);
 

@@ -128,23 +128,6 @@ export function HotelsPage() {
     setParams(search, { replace });
   };
 
-  useDocumentMeta({
-    title: `Hotels${label ? ` in ${label}` : ""} | Gokaasa`,
-    description: `Find and compare hotels${label ? ` in ${label}` : ""} on Gokaasa. Check live prices and availability.`,
-    canonicalPath: "/hotels",
-  });
-
-  const filteredItems = useMemo(() => {
-    if (!data?.items) return [];
-    const items = geolocation.coords
-      ? data.items.map((hotel) => {
-          const distanceKm = distanceFromCoordinatesKm(geolocation.coords, hotel);
-          return distanceKm == null ? hotel : { ...hotel, distanceKm };
-        })
-      : data.items;
-    return items;
-  }, [data?.items, geolocation.coords]);
-
   // Dynamically extract up to the first 5 unique hotel images for the searched location
   const locationImages = useMemo(() => {
     if (!data?.items?.length) return [];
@@ -164,6 +147,24 @@ export function HotelsPage() {
     }
     return urls;
   }, [data?.items]);
+
+  useDocumentMeta({
+    title: `Hotels${label ? ` in ${label}` : ""} | Gokaasa`,
+    description: `Find and compare hotels${label ? ` in ${label}` : ""} on Gokaasa. Check live prices and availability.`,
+    canonicalPath: destination ? `/hotels?destination=${encodeURIComponent(destination)}` : "/hotels",
+    image: locationImages[0],
+  });
+
+  const filteredItems = useMemo(() => {
+    if (!data?.items) return [];
+    const items = geolocation.coords
+      ? data.items.map((hotel) => {
+          const distanceKm = distanceFromCoordinatesKm(geolocation.coords, hotel);
+          return distanceKm == null ? hotel : { ...hotel, distanceKm };
+        })
+      : data.items;
+    return items;
+  }, [data?.items, geolocation.coords]);
 
   const [activeImageIndex, setActiveImageIndex] = useState(0);
 

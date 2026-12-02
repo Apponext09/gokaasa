@@ -17,6 +17,7 @@ export default defineConfig({
     proxy: {
       '/api': { target: API_TARGET, changeOrigin: false },
       '/media': { target: API_TARGET, changeOrigin: false },
+      '/sitemap.xml': { target: API_TARGET, changeOrigin: false },
     },
   },
 });
