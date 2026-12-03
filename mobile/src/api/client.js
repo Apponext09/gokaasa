@@ -93,6 +93,14 @@ export async function persistSession(token, user) {
   }
 }
 
+export async function persistUser(user) {
+  try {
+    await SecureStore.setItemAsync(USER_KEY, JSON.stringify(user));
+  } catch {
+    // Ignore storage errors; React state already holds the updated user.
+  }
+}
+
 export async function clearSession() {
   accessToken = null;
   try {

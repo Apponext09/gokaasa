@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { authApi } from '../api/authApi.js';
-import { api, clearSession, loadStoredSession, normalizeError, onSessionExpired, persistSession, refreshAccessToken } from '../api/client.js';
+import { api, clearSession, loadStoredSession, normalizeError, onSessionExpired, persistSession, persistUser, refreshAccessToken } from '../api/client.js';
 import { unregisterPushTokenAsync } from '../utils/pushNotifications.js';
 import { runPostLoginPermissions } from '../utils/postLoginPermissions.js';
 
@@ -152,21 +152,21 @@ export function AuthProvider({ children }) {
   const updateProfile = useCallback(async (details) => {
     const updated = await authApi.updateProfile(details);
     setUser(updated);
-    await persistSession(getAccessToken(), updated);
+    await persistUser(updated);
     return updated;
   }, []);
 
   const uploadAvatar = useCallback(async (formData) => {
     const updated = await authApi.uploadAvatar(formData);
     setUser(updated);
-    await persistSession(getAccessToken(), updated);
+    await persistUser(updated);
     return updated;
   }, []);
 
   const removeAvatar = useCallback(async () => {
     const updated = await authApi.removeAvatar();
     setUser(updated);
-    await persistSession(getAccessToken(), updated);
+    await persistUser(updated);
     return updated;
   }, []);
 

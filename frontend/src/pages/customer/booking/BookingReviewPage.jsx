@@ -39,6 +39,7 @@ export function BookingReviewPage() {
   const [couponCode, setCouponCode] = useState('');
   const [couponBusy, setCouponBusy] = useState(false);
   const [couponError, setCouponError] = useState(null);
+  const [releasing, setReleasing] = useState(false);
   const [availableOffers, setAvailableOffers] = useState(null);
   const repricedRef = useRef(false);
   const autoAppliedRef = useRef(false);
@@ -248,7 +249,6 @@ export function BookingReviewPage() {
     }
   };
 
-  const [releasing, setReleasing] = useState(false);
   const release = async () => {
     if (releasing) return;
     setReleasing(true);
