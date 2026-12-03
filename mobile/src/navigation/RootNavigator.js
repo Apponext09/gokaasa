@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import * as Notifications from 'expo-notifications';
 import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { MainTabNavigator } from './MainTabNavigator.js';
@@ -15,7 +16,11 @@ import NotificationsScreen from '../screens/NotificationsScreen.js';
 import OffersScreen from '../screens/OffersScreen.js';
 import AssistantScreen from '../screens/AssistantScreen.js';
 import { AssistantLauncher, shouldShowAssistantLauncher } from '../components/assistant/AssistantLauncher.js';
+import { configureForegroundNotifications } from '../utils/pushNotifications.js';
+import { useAuth } from '../context/AuthContext.js';
 import { colors } from '../theme/colors.js';
+
+configureForegroundNotifications();
 
 const Stack = createNativeStackNavigator();
 
@@ -39,10 +44,28 @@ const headerOptions = {
  * via a direct container ref (see AssistantLauncher.js) since it is not itself a screen component.
  */
 export function RootNavigator() {
+  const { isAuthenticated } = useAuth();
   const navigationRef = useNavigationContainerRef();
   const [routeName, setRouteName] = useState(undefined);
 
   const syncRouteName = () => setRouteName(navigationRef.getCurrentRoute()?.name);
+
+  useEffect(() => {
+    const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
+      if (!navigationRef.isReady()) return;
+      if (!isAuthenticated) {
+        navigationRef.navigate('Auth');
+        return;
+      }
+      const data = response?.notification?.request?.content?.data;
+      if (data?.entityType === 'booking' && data?.entityId) {
+        navigationRef.navigate('BookingDetails', { bookingId: data.entityId });
+      } else {
+        navigationRef.navigate('Notifications');
+      }
+    });
+    return () => subscription.remove();
+  }, [navigationRef, isAuthenticated]);
 
   return (
     <NavigationContainer ref={navigationRef} onReady={syncRouteName} onStateChange={syncRouteName}>

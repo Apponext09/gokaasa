@@ -5,12 +5,23 @@ import { colors } from '../../theme/colors.js';
 import { radius, spacing, typography } from '../../theme/spacing.js';
 
 /**
- * The bottom-pinned text composer. There is no voice/microphone input here -- the website's chatbot uses
- * the browser's SpeechRecognition API, which has no equivalent built into Expo Go without adding a native
- * module that needs a custom dev build (see mobile/README.md's "Known limitations" and the assistant
- * feature's final report). Typed input is the one, fully working way to talk to this assistant.
+ * The bottom-pinned composer with typed input and optional voice-to-text microphone input.
  */
-export function MessageComposer({ value, onChange, onSubmit, placeholder, submitting, error, note, candidates, onPickCandidate }) {
+export function MessageComposer({
+  value,
+  onChange,
+  onSubmit,
+  placeholder,
+  submitting,
+  error,
+  note,
+  candidates,
+  onPickCandidate,
+  micSupported = false,
+  listening = false,
+  onToggleMic,
+  micLabel = 'Tap to speak',
+}) {
   const insets = useSafeAreaInsets();
   const canSend = value.trim().length > 0 && !submitting;
 
@@ -40,6 +51,17 @@ export function MessageComposer({ value, onChange, onSubmit, placeholder, submit
           onSubmitEditing={onSubmit}
           blurOnSubmit={false}
         />
+        {micSupported && (
+          <Pressable
+            onPress={onToggleMic}
+            disabled={submitting}
+            style={[styles.micButton, listening && styles.micButtonActive]}
+            accessibilityRole="button"
+            accessibilityLabel={listening ? 'Stop listening' : micLabel}
+          >
+            <Ionicons name={listening ? 'mic' : 'mic-outline'} size={19} color={listening ? colors.white : colors.brand600} />
+          </Pressable>
+        )}
         <Pressable
           onPress={onSubmit}
           disabled={!canSend}
@@ -66,6 +88,8 @@ const styles = StyleSheet.create({
     flex: 1, minHeight: 44, maxHeight: 110, borderRadius: radius.control, borderWidth: 1, borderColor: colors.borderSubtle,
     backgroundColor: colors.surfacePage, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, ...typography.body, color: colors.textStrong,
   },
+  micButton: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: colors.borderSubtle, backgroundColor: colors.surfacePage, alignItems: 'center', justifyContent: 'center' },
+  micButtonActive: { backgroundColor: colors.danger600, borderColor: colors.danger600 },
   sendButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.brand600, alignItems: 'center', justifyContent: 'center' },
   sendButtonDisabled: { backgroundColor: colors.surfaceMuted },
 });

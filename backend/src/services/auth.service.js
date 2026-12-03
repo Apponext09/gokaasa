@@ -1,13 +1,17 @@
 import bcrypt from 'bcryptjs';
+import { randomUUID } from 'node:crypto';
 import { config } from '../config/index.js';
 import { pool, withTransaction } from '../db/pool.js';
 import { authRepository } from '../repositories/auth.repository.js';
 import { userRepository } from '../repositories/user.repository.js';
 import { bookingRepository } from '../repositories/booking.repository.js';
+import { signupOtpRepository } from '../repositories/signupOtp.repository.js';
 import { tokenService } from './token.service.js';
 import { mailService } from './mail.service.js';
 import { AppError } from '../utils/AppError.js';
 import { generateToken, hashToken } from '../utils/crypto.js';
+import { detectImageType } from '../utils/imageSignature.js';
+import { getStorage } from '../storage/index.js';
 import { createLogger } from '../utils/logger.js';
 import { partnerProfileRepository } from '../repositories/partnerProfile.repository.js';
 import { emailNotificationService } from './emailNotification.service.js';
@@ -21,6 +25,34 @@ const MINUTE_MS = 60 * 1000;
 // Runs a bcrypt compare for unknown emails so login timing does not reveal which accounts exist.
 const DUMMY_HASH = bcrypt.hashSync('timing-equaliser-not-a-password', config.auth.bcryptRounds);
 
+const MAX_FAILED_LOGINS = 10;
+const LOGIN_LOCKOUT_MS = 15 * 60 * 1000;
+const failedLoginAttempts = new Map();
+
+function assertAccountNotLocked(emailKey) {
+  const entry = failedLoginAttempts.get(emailKey);
+  if (!entry) return;
+  if (entry.lockedUntil && entry.lockedUntil > Date.now()) {
+    throw AppError.tooManyRequests('Too many failed sign-in attempts. Please try again in 15 minutes.');
+  }
+  if (entry.lockedUntil && entry.lockedUntil <= Date.now()) {
+    failedLoginAttempts.delete(emailKey);
+  }
+}
+
+function recordFailedLogin(emailKey) {
+  const prev = failedLoginAttempts.get(emailKey);
+  const count = (prev?.count ?? 0) + 1;
+  failedLoginAttempts.set(emailKey, {
+    count,
+    lockedUntil: count >= MAX_FAILED_LOGINS ? Date.now() + LOGIN_LOCKOUT_MS : null,
+  });
+}
+
+function clearFailedLogins(emailKey) {
+  failedLoginAttempts.delete(emailKey);
+}
+
 // Only a HOTEL_OWNER has a partner_profiles row; everyone else gets partnerStatus: null, which the
 // frontend treats as "not a partner, nothing to route around".
 async function toPublicUser(user) {
@@ -31,6 +63,14 @@ async function toPublicUser(user) {
     firstName: user.firstName,
     lastName: user.lastName,
     phone: user.phone,
+    avatarUrl: user.avatarStorageKey ? getStorage().publicUrl(user.avatarStorageKey) : null,
+    dateOfBirth: user.dateOfBirth ?? null,
+    gender: user.gender ?? null,
+    address: user.address ?? null,
+    city: user.city ?? null,
+    state: user.state ?? null,
+    postalCode: user.postalCode ?? null,
+    country: user.country ?? null,
     roles: user.roles,
     permissions: user.permissions,
     isGuest: user.isGuest,
@@ -69,6 +109,15 @@ export const authService = {
     const passwordHash = await bcrypt.hash(input.password, config.auth.bcryptRounds);
 
     const result = await withTransaction(async (client) => {
+      const verified = await signupOtpRepository.consumeVerified(
+        client,
+        input.email,
+        hashToken(input.emailVerificationToken),
+      );
+      if (!verified) {
+        throw AppError.badRequest('Please verify your email with the 6-digit OTP first.');
+      }
+
       const userId = await userRepository.create(client, {
         email: input.email,
         passwordHash,
@@ -77,6 +126,7 @@ export const authService = {
         phone: input.phone,
         roleCode: 'CUSTOMER',
       });
+      await userRepository.markEmailVerified(client, userId);
       const user = await userRepository.findById(userId, client);
       await emailNotificationService.enqueueWelcome(client, user);
       return { session: await issueSession(client, user, meta), eventKey: `customer.registered:${user.id}` };
@@ -144,12 +194,17 @@ export const authService = {
   },
 
   async login(input, meta) {
+    const emailKey = String(input.email || '').toLowerCase().trim();
+    assertAccountNotLocked(emailKey);
+
     const user = await userRepository.findByEmail(input.email);
     const passwordOk = await bcrypt.compare(input.password, user?.passwordHash ?? DUMMY_HASH);
 
     if (!user || !passwordOk || !user.isActive) {
+      recordFailedLogin(emailKey);
       throw AppError.unauthorized('Invalid email or password');
     }
+    clearFailedLogins(emailKey);
 
     const session = await withTransaction((client) => issueSession(client, user, meta));
     await userRepository.touchLastLogin(user.id);
@@ -285,10 +340,10 @@ export const authService = {
    * access token (req.user.id), never from the request body, so a user can only ever update their own
    * row -- role, status and every other account field are untouched by this path.
    */
-  async updateProfile(userId, { firstName, lastName, phone }) {
+  async updateProfile(userId, details) {
     const user = await userRepository.findById(userId);
     if (!user || !user.isActive) throw AppError.unauthorized();
-    await userRepository.updateName(pool, userId, { firstName, lastName, phone });
+    await userRepository.updateName(pool, userId, details);
     const updated = await userRepository.findById(userId);
     return toPublicUser(updated);
   },
@@ -297,6 +352,9 @@ export const authService = {
     const { credential, accessToken } = input;
     if (!credential && !accessToken) {
       throw AppError.badRequest('Google credential or accessToken is required');
+    }
+    if (!config.auth.googleClientId) {
+      throw AppError.serviceUnavailable('Google Sign-In is not configured on the server');
     }
 
     let profile;
@@ -308,13 +366,18 @@ export const authService = {
         }
         profile = await response.json();
       } else {
-        const response = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-          headers: { Authorization: `Bearer ${accessToken}` },
-        });
-        if (!response.ok) {
+        const [tokenInfoRes, userInfoRes] = await Promise.all([
+          fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`),
+          fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+            headers: { Authorization: `Bearer ${accessToken}` },
+          }),
+        ]);
+        if (!tokenInfoRes.ok || !userInfoRes.ok) {
           throw new Error('Google userinfo fetch failed');
         }
-        profile = await response.json();
+        const tokenInfo = await tokenInfoRes.json();
+        profile = await userInfoRes.json();
+        profile.aud = tokenInfo.aud || tokenInfo.azp;
       }
     } catch (err) {
       log.warn('Google authentication verification failed', { error: err.message });
@@ -327,7 +390,7 @@ export const authService = {
       throw AppError.unauthorized('Google account email is not verified');
     }
 
-    if (config.auth.googleClientId && profile.aud && profile.aud !== config.auth.googleClientId) {
+    if (!profile.aud || profile.aud !== config.auth.googleClientId) {
       throw AppError.unauthorized('Google token audience mismatch');
     }
 
@@ -362,5 +425,105 @@ export const authService = {
 
     const session = await withTransaction((client) => issueSession(client, user, meta));
     return session;
+  },
+
+  async updateAvatar(userId, file) {
+    if (!file?.buffer?.length) throw AppError.badRequest('Choose an image to upload');
+    const detected = detectImageType(file.buffer);
+    if (!detected) throw AppError.unsupportedMediaType('The file is not a valid JPEG, PNG, WebP or AVIF image');
+    const declaredMime = file.mimetype === 'image/pjpeg' || file.mimetype === 'image/jfif' ? 'image/jpeg' : file.mimetype;
+    if (detected.mime !== declaredMime) throw AppError.unsupportedMediaType('The file contents do not match its declared type');
+
+    const user = await userRepository.findById(userId);
+    if (!user || !user.isActive) throw AppError.unauthorized();
+
+    const storage = getStorage();
+    const storageKey = `avatars/${userId}/${randomUUID()}.${detected.ext}`;
+    await storage.put(storageKey, file.buffer);
+
+    try {
+      await userRepository.updateAvatar(pool, userId, storageKey);
+    } catch (error) {
+      await storage.remove(storageKey).catch(() => {});
+      throw error;
+    }
+
+    if (user.avatarStorageKey) {
+      await storage.remove(user.avatarStorageKey).catch((error) => {
+        log.error('could not remove replaced avatar', { userId, message: error.message });
+      });
+    }
+
+    const updated = await userRepository.findById(userId);
+    return toPublicUser(updated);
+  },
+
+  async removeAvatar(userId) {
+    const user = await userRepository.findById(userId);
+    if (!user || !user.isActive) throw AppError.unauthorized();
+
+    await userRepository.updateAvatar(pool, userId, null);
+    if (user.avatarStorageKey) {
+      await getStorage().remove(user.avatarStorageKey).catch((error) => {
+        log.error('could not remove deleted avatar', { userId, message: error.message });
+      });
+    }
+
+    const updated = await userRepository.findById(userId);
+    return toPublicUser(updated);
+  },
+
+  async deleteAccount(userId, { confirmation, password }) {
+    if (confirmation !== 'DELETE') {
+      throw AppError.badRequest('Type DELETE to confirm account deletion');
+    }
+    const user = await userRepository.findById(userId);
+    if (!user || !user.isActive) throw AppError.unauthorized();
+
+    if (user.roles.some((role) => role !== 'CUSTOMER')) {
+      throw AppError.forbidden('Staff accounts cannot be self-deleted. Contact an administrator.');
+    }
+
+    if (!user.isGuest) {
+      if (!password) {
+        throw AppError.badRequest('Enter your current password to delete your account');
+      }
+      const ok = await bcrypt.compare(password, user.passwordHash);
+      if (!ok) throw AppError.unauthorized('Incorrect password');
+    } else if (password) {
+      const ok = await bcrypt.compare(password, user.passwordHash);
+      if (!ok) throw AppError.unauthorized('Incorrect password');
+    }
+
+    const unusablePasswordHash = await bcrypt.hash(`deleted-${userId}-${randomUUID()}`, config.auth.bcryptRounds);
+    const anonymizedEmail = `deleted-${userId}-${Date.now()}@deleted.gokaasa.local`;
+
+    await withTransaction(async (client) => {
+      const hasUpcoming = await userRepository.hasActiveUpcomingBooking(client, userId);
+      if (hasUpcoming) {
+        throw AppError.conflict('Please cancel or complete your upcoming bookings before deleting your account.');
+      }
+      await userRepository.softDeleteAndAnonymize(client, userId, {
+        anonymizedEmail,
+        unusablePasswordHash,
+      });
+      await authRepository.revokeAllForUser(client, userId);
+      await auditService.record(client, {
+        actor: { id: userId, email: user.email, roles: user.roles },
+        action: 'customer.deleted',
+        entity: 'user',
+        entityId: userId,
+        oldValue: { isActive: user.isActive },
+        newValue: { isActive: false, deleted: true },
+      });
+    });
+
+    if (user.avatarStorageKey) {
+      await getStorage().remove(user.avatarStorageKey).catch((error) => {
+        log.error('could not remove deleted account avatar', { userId, message: error.message });
+      });
+    }
+
+    return { deleted: true };
   },
 };

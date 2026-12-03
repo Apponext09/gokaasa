@@ -1,6 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { authApi } from '../api/authApi.js';
 import { api, clearSession, loadStoredSession, normalizeError, onSessionExpired, persistSession, refreshAccessToken } from '../api/client.js';
+import { unregisterPushTokenAsync } from '../utils/pushNotifications.js';
+import { runPostLoginPermissions } from '../utils/postLoginPermissions.js';
 
 const AuthContext = createContext(null);
 
@@ -52,6 +54,21 @@ export function AuthProvider({ children }) {
 
   useEffect(() => onSessionExpired(() => signOutLocally()), [signOutLocally]);
 
+  const pushTokenRef = useRef(null);
+
+  useEffect(() => {
+    if (status !== 'authenticated') return undefined;
+    let cancelled = false;
+    runPostLoginPermissions()
+      .then(({ pushToken }) => {
+        if (!cancelled && pushToken) pushTokenRef.current = pushToken;
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [status]);
+
   const login = useCallback(async (email, password) => {
     try {
       const { accessToken, user: loggedInUser } = await authApi.login({ email, password });
@@ -98,6 +115,8 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     try {
+      await unregisterPushTokenAsync(pushTokenRef.current);
+      pushTokenRef.current = null;
       await authApi.logout();
     } catch {
       // Logging out locally still succeeds even if the network call fails.
@@ -133,12 +152,35 @@ export function AuthProvider({ children }) {
   const updateProfile = useCallback(async (details) => {
     const updated = await authApi.updateProfile(details);
     setUser(updated);
+    await persistSession(getAccessToken(), updated);
     return updated;
   }, []);
 
+  const uploadAvatar = useCallback(async (formData) => {
+    const updated = await authApi.uploadAvatar(formData);
+    setUser(updated);
+    await persistSession(getAccessToken(), updated);
+    return updated;
+  }, []);
+
+  const removeAvatar = useCallback(async () => {
+    const updated = await authApi.removeAvatar();
+    setUser(updated);
+    await persistSession(getAccessToken(), updated);
+    return updated;
+  }, []);
+
+  const deleteAccount = useCallback(async (body) => {
+    await unregisterPushTokenAsync(pushTokenRef.current);
+    pushTokenRef.current = null;
+    const res = await authApi.deleteAccount(body);
+    await signOutLocally();
+    return res;
+  }, [signOutLocally]);
+
   const value = useMemo(
-    () => ({ user, status, isAuthenticated: status === 'authenticated', isLoading: status === 'loading', login, loginWithGoogle, register, logout, refreshProfile, updateProfile }),
-    [user, status, login, loginWithGoogle, register, logout, refreshProfile, updateProfile],
+    () => ({ user, status, isAuthenticated: status === 'authenticated', isLoading: status === 'loading', login, loginWithGoogle, register, logout, refreshProfile, updateProfile, uploadAvatar, removeAvatar, deleteAccount }),
+    [user, status, login, loginWithGoogle, register, logout, refreshProfile, updateProfile, uploadAvatar, removeAvatar, deleteAccount],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

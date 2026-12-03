@@ -91,6 +91,7 @@ export default function SearchScreen({ route, navigation }) {
   };
 
   const handleQuickReserve = async (hotel) => {
+    if (reservingHotelId) return;
     if (!isAuthenticated) {
       navigation.navigate('Auth', { screen: 'Login' });
       return;
@@ -414,7 +415,7 @@ function FiltersModal({ visible, filters, amenityOptions, propertyTypeOptions, o
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <Pressable style={styles.modalBackdrop} onPress={onClose}>
         <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation?.()}>
-          <ScrollView>
+          <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={styles.sheetTitle}>Filters</Text>
 
             <Text style={styles.filterLabel}>Price per night (₹)</Text>
@@ -503,7 +504,20 @@ function FiltersModal({ visible, filters, amenityOptions, propertyTypeOptions, o
               <Text style={styles.filterLabel}>Free cancellation only</Text>
             </Pressable>
 
-            <AppButton title="Apply filters" onPress={() => { onChange(draft); onClose(); }} style={{ marginTop: spacing.lg }} />
+            <AppButton
+              title="Apply filters"
+              onPress={() => {
+                const min = draft.minPrice ? Number(draft.minPrice) : null;
+                const max = draft.maxPrice ? Number(draft.maxPrice) : null;
+                if (min !== null && max !== null && min > max) {
+                  onChange({ ...draft, minPrice: draft.maxPrice, maxPrice: draft.minPrice });
+                } else {
+                  onChange(draft);
+                }
+                onClose();
+              }}
+              style={{ marginTop: spacing.lg }}
+            />
             <AppButton title="Clear all" variant="ghost" size="sm" onPress={() => setDraft(DEFAULT_FILTERS)} />
           </ScrollView>
         </Pressable>

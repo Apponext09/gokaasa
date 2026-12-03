@@ -25,6 +25,7 @@ export function BookingDetailsPage() {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [extendOpen, setExtendOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [downloadingInvoice, setDownloadingInvoice] = useState(false);
 
   useDocumentMeta({ title: 'Trip details | Gokaasa', description: 'Details of your Gokaasa booking.' });
 
@@ -53,7 +54,13 @@ export function BookingDetailsPage() {
   const canCancel = booking.status === 'CONFIRMED' && booking.cancellation.preview?.canCancel;
   const stayIsOver = new Date(`${booking.stay.checkOut}T00:00:00Z`).getTime() < Date.now();
   const canRebook = ['CANCELLED', 'REFUND_PENDING', 'REFUNDED'].includes(booking.status) || (booking.status === 'CONFIRMED' && stayIsOver);
-  const handleInvoice = () => downloadInvoice(booking).catch((err) => toast.error(normalizeError(err).message));
+  const handleInvoice = () => {
+    if (downloadingInvoice) return;
+    setDownloadingInvoice(true);
+    downloadInvoice(booking)
+      .catch((err) => toast.error(normalizeError(err).message))
+      .finally(() => setDownloadingInvoice(false));
+  };
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-8 sm:px-6">
@@ -77,7 +84,7 @@ export function BookingDetailsPage() {
             </Button>
           )}
           {['CONFIRMED', 'REFUND_PENDING', 'REFUNDED'].includes(booking.status) && (
-            <Button variant="secondary" size="sm" onClick={handleInvoice}>
+            <Button variant="secondary" size="sm" onClick={handleInvoice} loading={downloadingInvoice} disabled={downloadingInvoice}>
               <Download className="h-4 w-4" aria-hidden="true" /> Invoice
             </Button>
           )}

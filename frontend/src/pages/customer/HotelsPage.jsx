@@ -65,7 +65,7 @@ export function HotelsPage() {
   const debouncedNameQuery = useDebounce(nameQuery.trim(), 200);
   const nameSearchIsSettling = nameQuery.trim() !== debouncedNameQuery;
   const { status: authStatus } = useAuth();
-  const geolocation = useGeolocation({ autoRequest: authStatus !== "loading" });
+  const geolocation = useGeolocation({ autoRequest: false });
 
   // If no dates are specified in URL, use next default dates so all hotels show by default
   const effectiveState = useMemo(() => (

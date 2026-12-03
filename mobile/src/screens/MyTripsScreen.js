@@ -67,8 +67,11 @@ export default function MyTripsScreen({ navigation }) {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    load();
-    setRefreshing(false);
+    try {
+      await load();
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const handleDownloadInvoice = async (trip) => {

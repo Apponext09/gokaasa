@@ -16,10 +16,15 @@ export default function ForgotPasswordScreen({ navigation }) {
   const [error, setError] = useState(null);
 
   const onSubmit = async () => {
+    const trimmed = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      setError('Enter a valid email address');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      const { message } = await authApi.forgotPassword({ email: email.trim() });
+      const { message } = await authApi.forgotPassword({ email: trimmed });
       setSent(message);
     } catch (err) {
       setError(err.message);
@@ -30,7 +35,7 @@ export default function ForgotPasswordScreen({ navigation }) {
 
   return (
     <ScreenContainer edges={['bottom']}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <FadeSlideIn style={styles.brandMark}>
           <Ionicons name={sent ? 'mail-open-outline' : 'key-outline'} size={24} color={colors.white} />
         </FadeSlideIn>

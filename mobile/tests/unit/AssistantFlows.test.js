@@ -74,7 +74,7 @@ describe('AssistantScreen conversation flows', () => {
 
   async function goFromDestinationToBudget() {
     fireEvent.press(screen.getByText('Goa'));
-    await advance('Continue', 'Select check-in');
+    await advance('Continue', /\d+ night/);
     await advance('Continue', /room.*adult/i);
     await advance('Continue', 'Amenities');
     await advance('Continue', 'Under ₹2,000 / night');
@@ -174,8 +174,8 @@ describe('AssistantScreen conversation flows', () => {
     fireEvent.press(screen.getByLabelText('Send'));
 
     await waitFor(() => expect(hotelsApi.suggestDestinations).toHaveBeenCalledWith('goa'));
-    // Destination resolved to a real place; next required answer (dates) is asked for.
-    await waitFor(() => expect(screen.getByText('Select check-in')).toBeTruthy());
+    // Destination resolved to a real place; next required answer (dates) is shown.
+    await waitFor(() => expect(screen.getByText(/\d+ night/)).toBeTruthy());
     expect(assistantApi.extract).not.toHaveBeenCalled();
   });
 

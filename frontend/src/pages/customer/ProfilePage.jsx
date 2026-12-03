@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CalendarDays, ChevronRight, Heart, LogOut, Luggage, Mail, ShieldCheck, Tag, Users } from 'lucide-react';
+import { CalendarDays, ChevronRight, Heart, LogOut, Luggage, Mail, ShieldCheck, Tag, Trash2, Users } from 'lucide-react';
 import { Card, Badge, Skeleton } from '@/components/ui/surfaces.jsx';
 import { Button } from '@/components/ui/button.jsx';
+import { Input, Label } from '@/components/ui/form-controls.jsx';
 import { PageHeader } from '@/components/shared/index.jsx';
 import { SafeImage } from '@/components/shared/SafeImage.jsx';
 import { BOOKING_STATUS_LABEL, formatMoneyMinor, formatStayDate } from '@/features/booking/bookingFormat.js';
 import { useAuth } from '@/features/auth/AuthContext.jsx';
 import { homePathFor } from '@/features/auth/routing.js';
+import { ProfileAvatarEditor } from '@/features/auth/ProfileAvatarEditor.jsx';
 import { ProfileNameEditor } from '@/features/auth/ProfileNameEditor.jsx';
 import { StaffEmailChangePanel } from '@/features/auth/StaffEmailChangePanel.jsx';
 import { ChangePasswordPanel } from '@/features/auth/ChangePasswordPanel.jsx';
@@ -74,13 +76,39 @@ function RecentTripRow({ trip }) {
 }
 
 export function ProfilePage() {
-  const { user, logout } = useAuth();
+  const { user, logout, deleteAccount } = useAuth();
   const navigate = useNavigate();
   const [upcoming, setUpcoming] = useState(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const handleLogout = async () => {
     await logout();
     navigate('/', { replace: true });
+  };
+
+  const handleDeleteAccount = async (event) => {
+    event.preventDefault();
+    if (deleteConfirmText.trim() !== 'DELETE') {
+      setDeleteError('Type DELETE to confirm account deletion.');
+      return;
+    }
+    setDeleteError('');
+    setDeleteBusy(true);
+    try {
+      await deleteAccount({
+        confirmation: 'DELETE',
+        password: deletePassword || undefined,
+      });
+      navigate('/', { replace: true });
+    } catch (err) {
+      setDeleteError(err?.message || 'Could not delete your account.');
+    } finally {
+      setDeleteBusy(false);
+    }
   };
 
   useDocumentMeta({ title: 'My Account | Gokaasa', description: 'Your Gokaasa account and upcoming stays.' });
@@ -136,6 +164,7 @@ export function ProfilePage() {
       <section className="space-y-3">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--text-muted)]">Account</h2>
         <Card className="divide-y divide-[var(--border-subtle)]">
+          <ProfileAvatarEditor />
           <ProfileNameEditor />
           <div className="flex items-center gap-3 p-5">
             <Mail className="h-5 w-5 text-brand-700" aria-hidden="true" />
@@ -167,6 +196,71 @@ export function ProfilePage() {
               </div>
               <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
             </button>
+          )}
+          {!isNonCustomer && (
+            <div>
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteOpen((v) => !v);
+                  setDeleteError('');
+                }}
+                className="flex w-full items-center gap-3 p-5 text-left text-danger-600 transition-colors hover:bg-danger-50"
+              >
+                <Trash2 className="h-5 w-5" aria-hidden="true" />
+                <span className="text-sm font-medium">Delete account</span>
+              </button>
+              {deleteOpen && (
+                <form onSubmit={handleDeleteAccount} className="space-y-3 border-t border-[var(--border-subtle)] bg-danger-50/40 p-5">
+                  <p className="text-xs text-[var(--text-body)]">
+                    This permanently removes your personal details, photo, and login access. Past booking invoices remain anonymized for tax compliance.
+                  </p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <Label htmlFor="delete-confirm">Type DELETE to confirm</Label>
+                      <Input
+                        id="delete-confirm"
+                        value={deleteConfirmText}
+                        onChange={(e) => setDeleteConfirmText(e.target.value)}
+                        placeholder="DELETE"
+                        disabled={deleteBusy}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="delete-password">Password (if set)</Label>
+                      <Input
+                        id="delete-password"
+                        type="password"
+                        value={deletePassword}
+                        onChange={(e) => setDeletePassword(e.target.value)}
+                        placeholder="Current password"
+                        disabled={deleteBusy}
+                      />
+                    </div>
+                  </div>
+                  {deleteError && <p className="text-xs text-danger-600">{deleteError}</p>}
+                  <div className="flex items-center gap-2">
+                    <Button type="submit" variant="danger" size="sm" loading={deleteBusy}>
+                      Delete my account
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={deleteBusy}
+                      onClick={() => {
+                        setDeleteOpen(false);
+                        setDeleteConfirmText('');
+                        setDeletePassword('');
+                        setDeleteError('');
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </form>
+              )}
+            </div>
           )}
           <button
             type="button"

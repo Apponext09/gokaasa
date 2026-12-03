@@ -212,6 +212,8 @@ export async function buildBookingDto(client, booking, { includePreview = true }
       city: booking.hotel_city,
       countryCode: booking.hotel_country_code,
       imageUrl: booking.hotel_image_url,
+      checkInTime: booking.hotel_check_in_time ? booking.hotel_check_in_time.slice(0, 5) : '14:00',
+      checkOutTime: booking.hotel_check_out_time ? booking.hotel_check_out_time.slice(0, 5) : '11:00',
     },
     rooms: rooms.map((room) => ({
       name: room.room_name,
@@ -336,12 +338,21 @@ export const bookingService = {
     const rows = await bookingRepository.listForUser(userId, tab, today);
     // Only a completed stay can carry a review, but looking it up for any tab is cheap (one indexed
     // batch query) and keeps this function from needing to know the eligibility rule itself.
-    const reviews = await reviewRepository.findByBookingIds(rows.map((row) => row.id));
+    const bookingIds = rows.map((row) => row.id);
+    const [reviews, allRooms] = await Promise.all([
+      reviewRepository.findByBookingIds(bookingIds),
+      bookingRepository.bookingRoomsByBookingIds(bookingIds),
+    ]);
     const reviewByBookingId = new Map(reviews.map((review) => [review.booking_id, review]));
+    const roomsByBookingId = new Map();
+    for (const room of allRooms) {
+      if (!roomsByBookingId.has(room.booking_id)) roomsByBookingId.set(room.booking_id, []);
+      roomsByBookingId.get(room.booking_id).push(room);
+    }
     const items = [];
     for (const row of rows) {
       const summary = toBookingSummary(row);
-      const rooms = await bookingRepository.bookingRooms(row.id);
+      const rooms = roomsByBookingId.get(row.id) ?? [];
       summary.roomName = rooms[0]?.room_name ?? null;
       const review = reviewByBookingId.get(row.id);
       summary.review = review ? { id: review.id, status: review.status } : null;
@@ -427,6 +438,10 @@ async function performCancel(client, booking, { reason, actor }) {
 }
 
 async function finishCancel(bookingId, outcome) {
+  if (outcome.idempotent) {
+    const fresh = await bookingRepository.findBooking(bookingId);
+    return buildBookingDto(null, fresh, { includePreview: false });
+  }
   if (outcome.refundId) {
     const freshForRefundNotice = await bookingRepository.findBooking(bookingId);
     try {

@@ -1,14 +1,19 @@
 import { render, screen, waitFor, fireEvent } from '@testing-library/react-native';
+import { Share } from 'react-native';
 import HotelDetailsScreen from '../../src/screens/HotelDetailsScreen.js';
+
+const mockUseAuth = jest.fn(() => ({ isAuthenticated: false }));
+const mockIsWishlisted = jest.fn(() => false);
+const mockToggleWishlist = jest.fn();
 
 jest.mock('../../src/api/hotelsApi.js', () => ({
   hotelsApi: { hotel: jest.fn() },
 }));
 jest.mock('../../src/context/AuthContext.js', () => ({
-  useAuth: () => ({ isAuthenticated: false }),
+  useAuth: () => mockUseAuth(),
 }));
 jest.mock('../../src/context/WishlistContext.js', () => ({
-  useWishlist: () => ({ isWishlisted: () => false, toggle: jest.fn() }),
+  useWishlist: () => ({ isWishlisted: mockIsWishlisted, toggle: mockToggleWishlist }),
 }));
 
 import { hotelsApi } from '../../src/api/hotelsApi.js';
@@ -75,11 +80,8 @@ describe('HotelDetailsScreen', () => {
 
     await waitFor(() => expect(screen.queryByText('Abbot Hotel')).toBeTruthy());
 
-    // The actual bug: this used to render "undefined" (wrong field) with a missing key (wrong id field).
-    // Each policy now renders as an icon + its summary text (no "• " prefix -- the icon is the bullet).
+    // HotelDetailsScreen renders the primary cancellation policy's summary text (no key warning, no "undefined").
     expect(screen.getByText('Free cancellation if cancelled at least 1 day(s) before check-in.')).toBeTruthy();
-    expect(screen.getByText('Non-refundable. No refund after booking.')).toBeTruthy();
-    expect(screen.getByText('50% refund if cancelled at least 2 day(s) before check-in.')).toBeTruthy();
     expect(screen.queryByText('undefined')).toBeNull();
 
     const keyWarning = consoleErrorSpy.mock.calls.find((args) => String(args[0]).includes('unique') && String(args[0]).includes('key'));
@@ -153,5 +155,43 @@ describe('HotelDetailsScreen', () => {
     await renderScreen();
 
     await waitFor(() => expect(screen.queryByText('Hotel not found')).toBeTruthy());
+  });
+
+  test('renders Share hotel button and opens native share sheet with the hotel URL', async () => {
+    hotelsApi.hotel.mockResolvedValue(MOCK_HOTEL);
+    const shareSpy = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction });
+
+    await renderScreen();
+    const shareBtn = await screen.findByRole('button', { name: 'Share hotel' });
+    fireEvent.press(shareBtn);
+
+    await waitFor(() => {
+      expect(shareSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Abbot Hotel',
+          url: 'https://gokaasa.com/hotels/navi-mumbai/abbot-hotel-navi-mumbai',
+        }),
+      );
+    });
+    expect(shareSpy.mock.calls[0][0].message).toContain('Abbot Hotel');
+    expect(shareSpy.mock.calls[0][0].message).toContain('https://gokaasa.com/hotels/navi-mumbai/abbot-hotel-navi-mumbai');
+
+    shareSpy.mockRestore();
+  });
+
+  test('when signed in, renders the Wishlist heart button right next to the Share hotel button and toggles wishlist', async () => {
+    mockUseAuth.mockReturnValue({ isAuthenticated: true });
+    mockIsWishlisted.mockReturnValue(false);
+    hotelsApi.hotel.mockResolvedValue(MOCK_HOTEL);
+
+    await renderScreen();
+    const wishlistBtn = await screen.findByRole('button', { name: 'Add to wishlist' });
+    const shareBtn = screen.getByRole('button', { name: 'Share hotel' });
+
+    expect(wishlistBtn.parent).toBe(shareBtn.parent);
+    fireEvent.press(wishlistBtn);
+    expect(mockToggleWishlist).toHaveBeenCalledWith(MOCK_HOTEL.id);
+
+    mockUseAuth.mockReturnValue({ isAuthenticated: false });
   });
 });

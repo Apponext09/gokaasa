@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { wishlistApi } from '../api/wishlistApi.js';
 import { useAuth } from './AuthContext.js';
 
@@ -36,8 +36,12 @@ export function WishlistProvider({ children }) {
 
   const isWishlisted = useCallback((hotelId) => ids.has(hotelId), [ids]);
 
+  const inFlightRef = useRef(new Set());
+
   const toggle = useCallback(
     async (hotelId) => {
+      if (inFlightRef.current.has(hotelId)) return { ok: false };
+      inFlightRef.current.add(hotelId);
       const was = ids.has(hotelId);
       // Optimistic, but reconciled with a real refresh right after -- the heart icon never lies for long.
       setIds((prev) => {
@@ -59,6 +63,8 @@ export function WishlistProvider({ children }) {
           return next;
         });
         return { ok: false, error: err };
+      } finally {
+        inFlightRef.current.delete(hotelId);
       }
     },
     [ids, refresh],

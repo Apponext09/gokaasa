@@ -33,8 +33,8 @@ export function DateField({ label, value, onChange, minimumDate }) {
         value: parseLocalDate(value),
         mode: 'date',
         minimumDate: minimumDate ? parseLocalDate(minimumDate) : undefined,
-        onChange: (event, selected) => {
-          if (event.type === 'set' && selected) {
+        onValueChange: (_, selected) => {
+          if (selected) {
             onChange(formatLocalDate(selected));
           }
         },
@@ -58,12 +58,13 @@ export function DateField({ label, value, onChange, minimumDate }) {
           value={parseLocalDate(value)}
           mode="date"
           minimumDate={minimumDate ? parseLocalDate(minimumDate) : undefined}
-          onChange={(event, selected) => {
+          onValueChange={(_, selected) => {
             setIosOpen(false);
-            if (event.type === 'set' && selected) {
+            if (selected) {
               onChange(formatLocalDate(selected));
             }
           }}
+          onDismiss={() => setIosOpen(false)}
         />
       )}
     </View>

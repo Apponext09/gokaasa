@@ -45,13 +45,13 @@ function DocumentRow({ docType, label, uploaded, onUpload }) {
       </div>
       <div className="flex items-center gap-2">
         {uploaded ? <Badge tone="success"><CheckCircle2 className="h-3 w-3" /> Uploaded</Badge> : <Badge tone="neutral">Not uploaded</Badge>}
-        <label htmlFor={inputId}>
+        <div className="inline-flex">
           <input id={inputId} type="file" accept=".jpg,.jpeg,.png,.pdf" className="sr-only" onChange={handleChange} disabled={uploading} />
           <Button type="button" variant="secondary" size="sm" disabled={uploading} onClick={() => document.getElementById(inputId)?.click()}>
             {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
             {uploaded ? 'Replace' : 'Upload'}
           </Button>
-        </label>
+        </div>
       </div>
     </div>
   );

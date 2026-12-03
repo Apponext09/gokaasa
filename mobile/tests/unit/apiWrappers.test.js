@@ -257,4 +257,47 @@ describe('authApi profile and email change additions', () => {
     expect(api.post).toHaveBeenCalledWith('/auth/google', payload);
     expect(res).toBe(resData);
   });
+
+  test('uploadAvatar() posts multipart formData to /auth/me/avatar and unwraps response.data.user', async () => {
+    const updatedUser = { id: 1, avatarUrl: '/media/avatars/1/abc.jpg' };
+    api.post.mockResolvedValue({ data: { user: updatedUser } });
+    const formData = new FormData();
+    const res = await authApi.uploadAvatar(formData);
+    expect(api.post).toHaveBeenCalledWith('/auth/me/avatar', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    expect(res).toBe(updatedUser);
+  });
+
+  test('removeAvatar() deletes /auth/me/avatar and unwraps response.data.user', async () => {
+    const updatedUser = { id: 1, avatarUrl: null };
+    api.delete.mockResolvedValue({ data: { user: updatedUser } });
+    const res = await authApi.removeAvatar();
+    expect(api.delete).toHaveBeenCalledWith('/auth/me/avatar');
+    expect(res).toBe(updatedUser);
+  });
+
+  test('sendSignupOtp() posts /auth/register/send-otp and returns data', async () => {
+    const resData = { sent: true, message: 'Verification code sent' };
+    api.post.mockResolvedValue({ data: resData });
+    const res = await authApi.sendSignupOtp({ email: 'asha@example.com' });
+    expect(api.post).toHaveBeenCalledWith('/auth/register/send-otp', { email: 'asha@example.com' });
+    expect(res).toBe(resData);
+  });
+
+  test('verifySignupOtp() posts /auth/register/verify-otp and returns verification token', async () => {
+    const resData = { verified: true, emailVerificationToken: 'tok-123' };
+    api.post.mockResolvedValue({ data: resData });
+    const res = await authApi.verifySignupOtp({ email: 'asha@example.com', code: '123456' });
+    expect(api.post).toHaveBeenCalledWith('/auth/register/verify-otp', { email: 'asha@example.com', code: '123456' });
+    expect(res).toBe(resData);
+  });
+
+  test('deleteAccount() posts /auth/me/delete and returns data', async () => {
+    const resData = { deleted: true };
+    api.post.mockResolvedValue({ data: resData });
+    const res = await authApi.deleteAccount({ confirmation: 'DELETE', password: 'Password123!' });
+    expect(api.post).toHaveBeenCalledWith('/auth/me/delete', { confirmation: 'DELETE', password: 'Password123!' });
+    expect(res).toBe(resData);
+  });
 });

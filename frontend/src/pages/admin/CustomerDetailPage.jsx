@@ -59,11 +59,17 @@ export function CustomerDetailPage() {
         description={customer.email}
         actions={
           <>
-            {!customer.isActive && <Badge tone="danger">Inactive</Badge>}
-            {isAdmin && (
-              <Button variant={customer.isActive ? 'danger-outline' : 'secondary'} size="sm" onClick={() => setConfirmOpen(true)}>
-                {customer.isActive ? 'Deactivate account' : 'Reactivate account'}
-              </Button>
+            {customer.deletedAt ? (
+              <Badge tone="danger">Deleted</Badge>
+            ) : (
+              <>
+                {!customer.isActive && <Badge tone="danger">Inactive</Badge>}
+                {isAdmin && (
+                  <Button variant={customer.isActive ? 'danger-outline' : 'secondary'} size="sm" onClick={() => setConfirmOpen(true)}>
+                    {customer.isActive ? 'Deactivate account' : 'Reactivate account'}
+                  </Button>
+                )}
+              </>
             )}
           </>
         }

@@ -16,6 +16,8 @@ const BOOKING_COLUMNS = `
   b.primary_first_name, b.primary_last_name, b.primary_email::text AS primary_email, b.primary_phone,
   b.gst_number, b.company_name, b.billing_address, b.special_request, b.hotel_name, b.hotel_slug, b.hotel_address, b.hotel_city,
   b.hotel_country_code, b.hotel_image_url, b.rate_plan_name, b.meal_plan, b.is_refundable,
+  (SELECT h.check_in_time::text FROM hotels h WHERE h.id = b.hotel_id) AS hotel_check_in_time,
+  (SELECT h.check_out_time::text FROM hotels h WHERE h.id = b.hotel_id) AS hotel_check_out_time,
   b.cancelled_at, b.cancellation_reason, b.created_at, b.updated_at
 `;
 
@@ -259,6 +261,18 @@ export const bookingRepository = {
          FROM booking_rooms br JOIN meal_plans mp ON mp.code = br.meal_plan
         WHERE br.booking_id = $1 ORDER BY br.id`,
       [bookingId],
+    );
+    return rows;
+  },
+
+  async bookingRoomsByBookingIds(bookingIds, client = pool) {
+    if (!bookingIds?.length) return [];
+    const { rows } = await client.query(
+      `SELECT br.booking_id, br.room_type_id, br.rate_plan_id, br.room_name, br.meal_plan, mp.name AS meal_plan_name, br.rate_plan_name, br.quantity, br.nights, br.rate_per_night_minor,
+              subtotal_minor, discount_minor, taxes_minor, fees_minor, total_minor
+         FROM booking_rooms br JOIN meal_plans mp ON mp.code = br.meal_plan
+        WHERE br.booking_id = ANY($1::bigint[]) ORDER BY br.id`,
+      [bookingIds],
     );
     return rows;
   },

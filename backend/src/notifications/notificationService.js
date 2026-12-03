@@ -1,5 +1,6 @@
 import { pool } from '../db/pool.js';
 import { notificationService as persistedNotifications } from '../services/notification.service.js';
+import { pushNotificationService } from '../services/pushNotification.service.js';
 import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('notifications');
@@ -14,6 +15,11 @@ const rupees = (minor) => `₹${(Number(minor) / 100).toLocaleString('en-IN')}`;
 async function notify({ userId, type, title, message, entityType = null, entityId = null }) {
   try {
     await persistedNotifications.create(pool, { userId, type, title, message, entityType, entityId });
+    pushNotificationService.sendToUser(userId, {
+      title,
+      body: message,
+      data: { type, entityType, entityId },
+    }).catch(() => {});
   } catch (error) {
     log.error('failed to persist notification', { message: error.message, type, userId });
   }

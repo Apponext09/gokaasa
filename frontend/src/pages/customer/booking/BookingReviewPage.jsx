@@ -248,10 +248,14 @@ export function BookingReviewPage() {
     }
   };
 
+  const [releasing, setReleasing] = useState(false);
   const release = async () => {
+    if (releasing) return;
+    setReleasing(true);
     try {
       await bookingApi.release(hold.id);
     } finally {
+      setReleasing(false);
       navigate('/', { replace: true });
     }
   };
@@ -397,7 +401,7 @@ export function BookingReviewPage() {
               <Button size="lg" className="flex-1" onClick={onCta} loading={busy} disabled={busy}>
                 {busy ? (phase === 'verifying' ? 'Confirming your payment…' : 'Opening secure checkout…') : cta}
               </Button>
-              <Button variant="ghost" onClick={release} disabled={busy}>
+              <Button variant="ghost" onClick={release} loading={releasing} disabled={busy || releasing}>
                 Cancel and release rooms
               </Button>
             </div>

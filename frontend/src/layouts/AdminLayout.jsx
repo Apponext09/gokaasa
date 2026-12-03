@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { SafeImage } from '@/components/shared/SafeImage.jsx';
 import {
   BarChart3,
   Bell,
@@ -168,7 +169,11 @@ function AdminProfileMenu() {
           <span className="block font-medium text-[var(--text-strong)]">{user?.firstName} {user?.lastName}</span>
           <span className="block text-xs text-[var(--text-muted)]">{user?.roles?.join(' · ')}</span>
         </span>
-        <UserRound className="h-6 w-6 rounded-full bg-[var(--surface-muted)] p-1 text-[var(--text-body)]" aria-hidden="true" />
+        {user?.avatarUrl ? (
+          <SafeImage src={user.avatarUrl} alt="Profile" className="h-7 w-7 rounded-full object-cover border border-[var(--border-subtle)]" />
+        ) : (
+          <UserRound className="h-6 w-6 rounded-full bg-[var(--surface-muted)] p-1 text-[var(--text-body)]" aria-hidden="true" />
+        )}
         <ChevronDown className={cn('h-3.5 w-3.5 text-[var(--text-muted)] transition-transform', open && 'rotate-180')} aria-hidden="true" />
       </button>
       {open && (

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Speech from 'expo-speech';
+import { ExpoSpeechRecognitionModule, isSpeechModuleAvailable, useSafeSpeechRecognitionEvent } from '../utils/speechRecognition.js';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../components/ScreenContainer.js';
 import { DestinationInput } from '../components/DestinationInput.js';
@@ -132,6 +133,7 @@ export default function AssistantScreen({ navigation }) {
   const [composerText, setComposerText] = useState('');
   const [aiState, setAiState] = useState({ status: 'idle', error: null, note: null, candidates: [] });
   const [speechEnabled, setSpeechEnabled] = useState(false);
+  const [listening, setListening] = useState(false);
 
   const [destinationText, setDestinationText] = useState('');
   const [destinations, setDestinations] = useState([]);
@@ -235,7 +237,7 @@ export default function AssistantScreen({ navigation }) {
       const data = await hotelsApi.search(toSearchParams(state, page), { signal: controller.signal });
       if (!mountedRef.current) return;
       const freshItems = data.items ?? [];
-      const total = data.total ?? 0;
+      const total = data.pagination?.total ?? data.total ?? 0;
       setSearchResult((prev) => {
         // Dedupe by id -- a page-2+ response must never repeat a hotel already shown on an earlier page,
         // even if the backend's own paging happens to overlap under concurrent writes.
@@ -442,6 +444,57 @@ export default function AssistantScreen({ navigation }) {
     });
   };
 
+  useSafeSpeechRecognitionEvent('start', () => setListening(true));
+  useSafeSpeechRecognitionEvent('end', () => setListening(false));
+  useSafeSpeechRecognitionEvent('result', (event) => {
+    const transcript = event?.results?.[0]?.transcript;
+    if (transcript) {
+      setComposerText(transcript);
+    }
+  });
+  useSafeSpeechRecognitionEvent('error', (event) => {
+    setListening(false);
+    if (event?.error === 'aborted') return;
+    const errorKeyMap = {
+      'not-allowed': 'micDenied',
+      'audio-capture': 'micUnavailable',
+      'no-speech': 'noSpeechDetected',
+      'speech-timeout': 'speechTimeout',
+      network: 'speechNetworkError',
+      'service-not-allowed': 'speechUnsupported',
+    };
+    const key = errorKeyMap[event?.error] ?? 'speechNetworkError';
+    setAiState((prev) => ({ ...prev, error: t(key, lang) }));
+  });
+
+  const toggleListening = async () => {
+    if (!ExpoSpeechRecognitionModule) return;
+    if (listening) {
+      ExpoSpeechRecognitionModule.stop();
+      return;
+    }
+    Speech.stop();
+    if (ExpoSpeechRecognitionModule.isRecognitionAvailable && !ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
+      setAiState((prev) => ({ ...prev, error: t('speechUnsupported', lang) }));
+      return;
+    }
+    try {
+      const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      if (!permission?.granted) {
+        setAiState((prev) => ({ ...prev, error: t('micDenied', lang) }));
+        return;
+      }
+      setAiState((prev) => ({ ...prev, error: null }));
+      ExpoSpeechRecognitionModule.start({
+        lang: speechLang,
+        interimResults: true,
+        continuous: false,
+      });
+    } catch {
+      setAiState((prev) => ({ ...prev, error: t('speechUnsupported', lang) }));
+    }
+  };
+
   const restart = async () => {
     await clearDraft();
     Speech.stop();
@@ -474,7 +527,7 @@ export default function AssistantScreen({ navigation }) {
         onClose={() => navigation.goBack()}
       />
 
-      <KeyboardAvoidingView style={styles.flex1} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
+      <KeyboardAvoidingView style={styles.flex1} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
         <ScrollView
           ref={scrollRef}
           style={styles.flex1}
@@ -745,6 +798,10 @@ export default function AssistantScreen({ navigation }) {
             note={aiState.note}
             candidates={aiState.candidates}
             onPickCandidate={pickDestinationCandidate}
+            micSupported={isSpeechModuleAvailable}
+            listening={listening}
+            onToggleMic={toggleListening}
+            micLabel={t('micIdleLabel', lang)}
           />
         )}
       </KeyboardAvoidingView>

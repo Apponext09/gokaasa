@@ -10,6 +10,13 @@ import { adminApi } from '@/services/endpoints.js';
 import { normalizeError } from '@/services/api.js';
 import { downloadBlob } from '@/lib/utils.js';
 
+const GENDER_LABELS = {
+  MALE: 'Male',
+  FEMALE: 'Female',
+  OTHER: 'Other',
+  PREFER_NOT_TO_SAY: 'Prefer not to say',
+};
+
 export function CustomersPage() {
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
@@ -85,6 +92,8 @@ export function CustomersPage() {
             <TableHeader>
               <tr>
                 <TableHead>Customer</TableHead>
+                <TableHead>Mobile</TableHead>
+                <TableHead>Gender</TableHead>
                 <TableHead>Bookings</TableHead>
                 <TableHead>Total spend</TableHead>
                 <TableHead>Last booking</TableHead>
@@ -97,10 +106,12 @@ export function CustomersPage() {
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <Link to={`/admin/customers/${c.id}`} className="font-medium text-[var(--text-strong)] hover:text-brand-700">{c.name || c.email}</Link>
-                      {!c.isActive && <Badge tone="danger">Inactive</Badge>}
+                      {c.deletedAt ? <Badge tone="danger">Deleted</Badge> : !c.isActive && <Badge tone="danger">Inactive</Badge>}
                     </div>
                     <p className="text-xs text-[var(--text-muted)]">{c.email}</p>
                   </TableCell>
+                  <TableCell className="text-[var(--text-body)]">{c.phone || '—'}</TableCell>
+                  <TableCell className="text-[var(--text-body)]">{c.gender ? (GENDER_LABELS[c.gender] ?? c.gender) : '—'}</TableCell>
                   <TableCell className="text-[var(--text-body)]">{c.bookingsCount}</TableCell>
                   <TableCell className="text-[var(--text-strong)]">{formatMoney(c.totalSpendMinor)}</TableCell>
                   <TableCell className="text-[var(--text-muted)]">{c.lastBookingAt ? new Date(c.lastBookingAt).toLocaleDateString('en-IN') : '—'}</TableCell>

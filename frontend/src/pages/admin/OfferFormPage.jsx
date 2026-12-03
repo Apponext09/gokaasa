@@ -85,6 +85,7 @@ export function OfferFormPage() {
   const [hotels, setHotels] = useState([]);
   const [hotelSearch, setHotelSearch] = useState('');
   const [form, setForm] = useState(emptyForm());
+  const [statusBusy, setStatusBusy] = useState(false);
 
   const filteredHotels = useMemo(() => {
     if (!hotelSearch.trim()) return hotels;
@@ -184,12 +185,16 @@ export function OfferFormPage() {
   };
 
   const toggleActive = async () => {
+    if (statusBusy) return;
+    setStatusBusy(true);
     try {
       const updated = await adminApi.setCouponStatus(id, !coupon.isActive);
       setCoupon(updated);
       toast.success(updated.isActive ? 'Coupon activated' : 'Coupon deactivated');
     } catch (err) {
       toast.error(normalizeError(err).message);
+    } finally {
+      setStatusBusy(false);
     }
   };
 
@@ -226,7 +231,7 @@ export function OfferFormPage() {
         actions={!isNew && (
           <>
             <Badge tone={coupon.isActive ? 'success' : 'neutral'}>{coupon.isActive ? 'Active' : 'Inactive'}</Badge>
-            <Button variant="secondary" size="sm" onClick={toggleActive}>{coupon.isActive ? 'Deactivate' : 'Activate'}</Button>
+            <Button variant="secondary" size="sm" onClick={toggleActive} loading={statusBusy} disabled={statusBusy}>{coupon.isActive ? 'Deactivate' : 'Activate'}</Button>
             {(isAdmin || !isSalesExecutive) && <Button variant="danger-outline" size="sm" onClick={() => setConfirmDelete(true)}><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Delete</Button>}
           </>
         )}

@@ -8,6 +8,7 @@ import {
   occupancyFromGuests,
   nightsBetween,
   addDaysIso,
+  slugifyPlace,
 } from '../../src/utils/format.js';
 
 describe('formatMoneyMinor', () => {
@@ -115,5 +116,13 @@ describe('nightsBetween / addDaysIso', () => {
   test('adds whole days on an ISO date string', () => {
     expect(addDaysIso('2026-11-12', 1)).toBe('2026-11-13');
     expect(addDaysIso('2026-11-30', 1)).toBe('2026-12-01');
+  });
+});
+
+describe('slugifyPlace', () => {
+  test('normalizes city names into URL slugs matching backend/frontend', () => {
+    expect(slugifyPlace('Navi Mumbai')).toBe('navi-mumbai');
+    expect(slugifyPlace('  New Delhi! ')).toBe('new-delhi');
+    expect(slugifyPlace('')).toBe('');
   });
 });

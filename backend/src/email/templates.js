@@ -49,6 +49,14 @@ export const emailTemplates = {
       footer: `If you did not request this change, do not share the code. ${supportFooter(p)}`,
     }) };
   },
+  customerSignupOtp(p) {
+    return { subject: 'Your Gokaasa email verification code', ...layout({
+      heading: 'Verify your email address',
+      intro: `Enter this 6-digit code to verify your email and finish creating your Gokaasa account. Valid for ${p.ttlMinutes} minutes.`,
+      rows: [['Verification code', p.code]],
+      footer: `If you did not try to create an account, you can safely ignore this email. ${supportFooter(p)}`,
+    }) };
+  },
   emailChanged(p) {
     return { subject: 'Your Gokaasa sign-in email was changed', ...layout({
       heading: 'Email address changed',

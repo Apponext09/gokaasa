@@ -31,6 +31,11 @@ import { addDaysIso, nightsBetween, todayIso } from '../../src/utils/format.js';
 
 // ─── Shared mocks ───────────────────────────────────────────────────────────
 
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useFocusEffect: jest.fn(),
+}));
+
 jest.mock('../../src/api/hotelsApi.js', () => ({
   hotelsApi: {
     popularDestinations: jest.fn(() => Promise.resolve([])),

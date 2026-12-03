@@ -1427,11 +1427,12 @@ export function HotelDetailsPage() {
                 )}
               </p>
 
-              <a href="#rooms">
-                <Button>
-                  View Rooms
-                </Button>
-              </a>
+              <Button
+                type="button"
+                onClick={() => document.getElementById('rooms')?.scrollIntoView({ behavior: 'smooth' })}
+              >
+                View Rooms
+              </Button>
             </div>
           </div>
         )}

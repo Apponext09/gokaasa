@@ -8,7 +8,7 @@ export const adminCustomerRepository = {
       params.push(value);
       return `$${params.length}`;
     };
-    const clauses = [`r.code = 'CUSTOMER'`, `u.deleted_at IS NULL`];
+    const clauses = [`r.code = 'CUSTOMER'`];
     if (q) {
       const pattern = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
       clauses.push(`(u.email ILIKE ${param(pattern)} OR u.first_name ILIKE ${param(pattern)} OR u.last_name ILIKE ${param(pattern)} OR u.phone ILIKE ${param(pattern)})`);
@@ -19,7 +19,7 @@ export const adminCustomerRepository = {
 
     params.push(limit, (page - 1) * limit);
     const { rows } = await pool.query(
-      `SELECT u.id, u.email::text AS email, u.first_name, u.last_name, u.phone, u.created_at, u.is_active,
+      `SELECT u.id, u.email::text AS email, u.first_name, u.last_name, u.phone, u.gender, u.created_at, u.is_active, u.deleted_at,
               COUNT(b.id)::int AS bookings_count,
               COALESCE(SUM(b.paid_minor), 0)::bigint AS total_spend_minor,
               MAX(b.created_at) AS last_booking_at,
@@ -38,9 +38,9 @@ export const adminCustomerRepository = {
 
   async findById(id) {
     const { rows } = await pool.query(
-      `SELECT u.id, u.email::text AS email, u.first_name, u.last_name, u.phone, u.created_at, u.is_active
+      `SELECT u.id, u.email::text AS email, u.first_name, u.last_name, u.phone, u.gender, u.created_at, u.is_active, u.deleted_at
          FROM users u JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
-        WHERE u.id = $1 AND r.code = 'CUSTOMER' AND u.deleted_at IS NULL`,
+        WHERE u.id = $1 AND r.code = 'CUSTOMER'`,
       [id],
     );
     return rows[0] ?? null;

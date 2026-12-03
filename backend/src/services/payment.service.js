@@ -51,6 +51,10 @@ async function settlePayment({ orderId, paymentId, amountMinor, currency, provid
       return { kind: 'MISMATCH' };
     }
 
+    if (payment.provider_payload?.extension) {
+      throw AppError.badRequest('Use the stay extension confirmation endpoint for extension payments');
+    }
+
     if (payment.status === PAYMENT_STATUS.SUCCESS && payment.provider_payment_id === paymentId) {
       return { kind: 'ALREADY_CONFIRMED', bookingId: booking.id };
     }

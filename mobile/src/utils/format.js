@@ -86,3 +86,13 @@ export function formatTime12Hour(value) {
   if (!Number.isInteger(hour) || hour < 0 || hour > 23) return String(value);
   return `${hour % 12 || 12}:${match[2]} ${hour >= 12 ? 'PM' : 'AM'}`;
 }
+
+/** Matches backend/frontend slugifyPlace rule for shareable hotel URLs. */
+export function slugifyPlace(value) {
+  return String(value ?? '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}

@@ -37,9 +37,14 @@ export default function LoginScreen({ navigation, isTab = false }) {
   };
 
   const onSubmit = async () => {
+    const trimmedEmail = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setError('Enter a valid email address');
+      return;
+    }
     setError(null);
     setBusy(true);
-    const result = await login(email.trim(), password);
+    const result = await login(trimmedEmail, password);
     setBusy(false);
     if (result.ok) {
       navigateAfterAuth();
@@ -60,9 +65,31 @@ export default function LoginScreen({ navigation, isTab = false }) {
       return;
     }
 
+    let GoogleSignin;
+    let statusCodes;
+    try {
+      ({ GoogleSignin, statusCodes } = require('@react-native-google-signin/google-signin'));
+    } catch {
+      Alert.alert('Google Sign-In', 'Google Sign-In requires a native development or production build.');
+      return;
+    }
+
     try {
       setGoogleBusy(true);
-      const result = await loginWithGoogle({ credential: `mock-token-${Date.now()}` });
+      GoogleSignin.configure({ webClientId: clientId });
+      await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+      const response = await GoogleSignin.signIn();
+      if (response?.type === 'cancelled') {
+        setGoogleBusy(false);
+        return;
+      }
+      const idToken = response?.data?.idToken ?? response?.idToken;
+      if (!idToken) {
+        setGoogleBusy(false);
+        setError('Google sign-in did not return an ID token');
+        return;
+      }
+      const result = await loginWithGoogle({ credential: idToken });
       setGoogleBusy(false);
       if (result.ok) {
         navigateAfterAuth();
@@ -71,6 +98,11 @@ export default function LoginScreen({ navigation, isTab = false }) {
       }
     } catch (err) {
       setGoogleBusy(false);
+      if (err?.code === statusCodes?.SIGN_IN_CANCELLED) return;
+      if (err?.code === statusCodes?.PLAY_SERVICES_NOT_AVAILABLE) {
+        setError('Google Play Services is not available on this device.');
+        return;
+      }
       setError(err?.message || 'Google sign-in failed');
     }
   };
@@ -93,7 +125,7 @@ export default function LoginScreen({ navigation, isTab = false }) {
 
   return (
     <ScreenContainer edges={['bottom']}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <FadeSlideIn style={styles.brandMark}>
             <Ionicons name="bed" size={26} color={colors.white} />

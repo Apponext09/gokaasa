@@ -6,10 +6,25 @@ const log = createLogger('payments');
 const API_BASE = 'https://api.razorpay.com/v1';
 const TIMEOUT_MS = 10_000;
 
-/** Constant-time comparison of two hex strings. Length mismatch is a plain mismatch. */
+const HEX_RE = /^[0-9a-f]+$/i;
+
+/** Constant-time comparison of two hex strings. Length or format mismatch is a plain mismatch. */
 export function safeEqualHex(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
-  return crypto.timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
+  if (
+    typeof a !== 'string' ||
+    typeof b !== 'string' ||
+    a.length === 0 ||
+    a.length !== b.length ||
+    a.length % 2 !== 0 ||
+    !HEX_RE.test(a) ||
+    !HEX_RE.test(b)
+  ) {
+    return false;
+  }
+  const bufA = Buffer.from(a, 'hex');
+  const bufB = Buffer.from(b, 'hex');
+  if (bufA.length === 0 || bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
 }
 
 /**

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Card } from '@/components/ui/surfaces.jsx';
 import { PageHeader } from '@/components/shared/index.jsx';
 import { useAuth } from '@/features/auth/AuthContext.jsx';
+import { ProfileAvatarEditor } from '@/features/auth/ProfileAvatarEditor.jsx';
 import { ProfileNameEditor } from '@/features/auth/ProfileNameEditor.jsx';
 import { StaffEmailChangePanel } from '@/features/auth/StaffEmailChangePanel.jsx';
 import { ChangePasswordPanel } from '@/features/auth/ChangePasswordPanel.jsx';
@@ -17,6 +18,7 @@ export function AdminProfilePage() {
       <PageHeader title="My Profile" description="Your Gokaasa staff account." />
 
       <Card className="divide-y divide-[var(--border-subtle)]">
+        <ProfileAvatarEditor />
         <ProfileNameEditor />
         <div className="flex items-center gap-3 p-5">
           <Mail className="h-5 w-5 text-brand-700" aria-hidden="true" />

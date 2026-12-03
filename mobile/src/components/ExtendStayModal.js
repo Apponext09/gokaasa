@@ -98,18 +98,21 @@ export function ExtendStayModal({ booking, visible, onClose, onExtended }) {
       if (order.simulated) {
         // Dev / Simulated checkout
         const simResult = await paymentsApi.devCheckout(order.orderId, 'success');
-        if (simResult.status === 'SUCCESS' || simResult.paymentId) {
-          const finalRes = await bookingsApi.confirmExtension(booking.id, {
-            razorpay_order_id: order.orderId,
-            razorpay_payment_id: simResult.paymentId || `pay_sim_${Date.now()}`,
-            razorpay_signature: 'simulated_signature_valid',
-          });
-          Alert.alert(
-            'Stay extended!',
-            `Your stay has been extended till ${formatStayDate(newCheckOut)}.`,
-            [{ text: 'OK', onPress: () => { onClose(); onExtended?.(finalRes.booking); } }]
-          );
+        const paymentId = simResult?.razorpay_payment_id || simResult?.paymentId;
+        const signature = simResult?.razorpay_signature || 'simulated_signature_valid';
+        if (!paymentId) {
+          throw new Error('Simulated checkout did not return a payment ID.');
         }
+        const finalRes = await bookingsApi.confirmExtension(booking.id, {
+          razorpay_order_id: simResult?.razorpay_order_id || order.orderId,
+          razorpay_payment_id: paymentId,
+          razorpay_signature: signature,
+        });
+        Alert.alert(
+          'Stay extended!',
+          `Your stay has been extended till ${formatStayDate(newCheckOut)}.`,
+          [{ text: 'OK', onPress: () => { onClose(); onExtended?.(finalRes.booking); } }]
+        );
         return;
       }
 
@@ -151,8 +154,27 @@ export function ExtendStayModal({ booking, visible, onClose, onExtended }) {
   if (!booking) return null;
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent={!showWebview}
+      onRequestClose={showWebview ? () => setShowWebview(false) : onClose}
+    >
+      {showWebview && activeOrder ? (
+        <View style={styles.webviewContainer}>
+          <View style={styles.webviewHeader}>
+            <Pressable onPress={() => setShowWebview(false)}>
+              <Text style={styles.webviewClose}>Cancel</Text>
+            </Pressable>
+          </View>
+          <WebView
+            source={{ html: checkoutHtml(activeOrder) }}
+            onMessage={onWebviewMessage}
+            originWhitelist={['*']}
+          />
+        </View>
+      ) : (
+        <View style={styles.backdrop}>
         <View style={styles.sheet}>
           {/* Header */}
           <View style={styles.header}>
@@ -277,24 +299,7 @@ export function ExtendStayModal({ booking, visible, onClose, onExtended }) {
             />
           </ScrollView>
         </View>
-      </View>
-
-      {/* Razorpay WebView modal if activeOrder requires live popup */}
-      {showWebview && activeOrder && (
-        <Modal visible={showWebview} animationType="slide" onRequestClose={() => setShowWebview(false)}>
-          <View style={styles.webviewContainer}>
-            <View style={styles.webviewHeader}>
-              <Pressable onPress={() => setShowWebview(false)}>
-                <Text style={styles.webviewClose}>Cancel</Text>
-              </Pressable>
-            </View>
-            <WebView
-              source={{ html: checkoutHtml(activeOrder) }}
-              onMessage={onWebviewMessage}
-              originWhitelist={['*']}
-            />
-          </View>
-        </Modal>
+        </View>
       )}
     </Modal>
   );

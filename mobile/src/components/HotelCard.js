@@ -113,7 +113,9 @@ export function HotelCard({ hotel, onPress, onQuickReserve, isQuickReserving, co
           <Text style={[styles.name, compact && styles.nameCompact]} numberOfLines={1}>{hotel.name}</Text>
           <View style={styles.row}>
             <Ionicons name="location-outline" size={13} color={colors.textMuted} />
-            <Text style={styles.place} numberOfLines={1}>{place}</Text>
+            <Text style={styles.place} numberOfLines={1}>
+              {place}{hotel.distanceKm != null ? ` · ${hotel.distanceKm} km away` : ''}
+            </Text>
           </View>
 
           {(hotel.petsAllowed || hotel.pets_allowed) && (

@@ -5,6 +5,21 @@ import LoginScreen from '../../src/screens/LoginScreen.js';
 
 const mockLogin = jest.fn();
 const mockLoginWithGoogle = jest.fn();
+const mockGoogleSignIn = jest.fn();
+const mockGoogleConfigure = jest.fn();
+const mockHasPlayServices = jest.fn(() => Promise.resolve(true));
+
+jest.mock('@react-native-google-signin/google-signin', () => ({
+  GoogleSignin: {
+    configure: (...args) => mockGoogleConfigure(...args),
+    hasPlayServices: (...args) => mockHasPlayServices(...args),
+    signIn: (...args) => mockGoogleSignIn(...args),
+  },
+  statusCodes: {
+    SIGN_IN_CANCELLED: 'SIGN_IN_CANCELLED',
+    PLAY_SERVICES_NOT_AVAILABLE: 'PLAY_SERVICES_NOT_AVAILABLE',
+  },
+}));
 
 jest.mock('../../src/context/AuthContext.js', () => ({
   useAuth: () => ({
@@ -73,13 +88,15 @@ describe('LoginScreen', () => {
 
   test('continue with google calls loginWithGoogle when client ID is configured', async () => {
     process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID = 'test-google-client-id.apps.googleusercontent.com';
+    mockGoogleSignIn.mockResolvedValue({ type: 'success', data: { idToken: 'real-google-id-token-xyz' } });
     mockLoginWithGoogle.mockResolvedValue({ ok: true, user: { id: 5, firstName: 'Google' } });
 
     const utils = await render(<LoginScreen navigation={navigation} />);
     fireEvent.press(utils.getByText('Continue with Google'));
 
     await waitFor(() => {
-      expect(mockLoginWithGoogle).toHaveBeenCalledWith({ credential: expect.any(String) });
+      expect(mockGoogleConfigure).toHaveBeenCalledWith({ webClientId: 'test-google-client-id.apps.googleusercontent.com' });
+      expect(mockLoginWithGoogle).toHaveBeenCalledWith({ credential: 'real-google-id-token-xyz' });
       expect(navigation.navigate).toHaveBeenCalledWith('Main', { screen: 'Home' });
     });
 

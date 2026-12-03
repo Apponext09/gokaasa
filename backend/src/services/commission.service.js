@@ -69,6 +69,37 @@ export const commissionService = {
   },
 
   /**
+   * Records incremental hotel earnings and platform commission ledger entries when a confirmed
+   * booking is extended. Uses the booking's original commission rate if recorded, otherwise resolves
+   * the current rate for the hotel.
+   */
+  async recordForExtension(client, booking, extensionRecord, { extraSubtotal, extraDiscount = 0 }) {
+    const eligibleAccommodationMinor = Math.max(0, Number(extraSubtotal) - Number(extraDiscount));
+    if (eligibleAccommodationMinor === 0) return;
+
+    const existing = await bookingCommissionRepository.findByBookingId(booking.id, client);
+    const ratePercent = existing
+      ? Number(existing.commissionRateApplied)
+      : Number((await commissionConfigRepository.resolveRate(booking.hotel_id, new Date(), client))?.ratePercent ?? 0);
+    const commissionMinor = percentOf(eligibleAccommodationMinor, ratePercent);
+
+    await ledgerEntryRepository.insertMany(client, [
+      {
+        hotelId: booking.hotel_id, bookingId: booking.id, entryType: LEDGER_ENTRY_TYPE.BOOKING_EARNING, direction: LEDGER_DIRECTION.CREDIT,
+        amountMinor: eligibleAccommodationMinor, currency: booking.currency,
+        idempotencyKey: `extension-earning:${extensionRecord.id}`,
+        description: `Stay extension earning for booking ${booking.booking_ref}`,
+      },
+      {
+        hotelId: booking.hotel_id, bookingId: booking.id, entryType: LEDGER_ENTRY_TYPE.PLATFORM_COMMISSION, direction: LEDGER_DIRECTION.DEBIT,
+        amountMinor: commissionMinor, currency: booking.currency,
+        idempotencyKey: `extension-debit:${extensionRecord.id}`,
+        description: `Platform commission (${ratePercent}%) on extension for booking ${booking.booking_ref}`,
+      },
+    ]);
+  },
+
+  /**
    * The ONE place a commission reversal happens, called from refund.service.js's processRefund() inside
    * its existing success transaction. No-ops when the booking never earned a commission (the "payment
    * arrived after the hold expired" edge case never reaches CONFIRMED) or was already fully reversed.

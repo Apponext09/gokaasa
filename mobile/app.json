@@ -26,7 +26,7 @@
     },
     "android": {
       "package": "com.gokaasa.app",
-      "usesCleartextTraffic": true,
+      "usesCleartextTraffic": false,
       "adaptiveIcon": {
         "backgroundColor": "#faf8f4",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -44,7 +44,33 @@
       "expo-font",
       "expo-asset",
       "expo-sharing",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Gokaasa to use your location to show hotels near you and distances.",
+          "isAndroidBackgroundLocationEnabled": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Gokaasa to access your photos to upload a profile picture.",
+          "cameraPermission": "Allow Gokaasa to use your camera to take a profile picture."
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow Gokaasa to access your microphone for voice hotel search.",
+          "speechRecognitionPermission": "Allow Gokaasa to use speech recognition for voice hotel search.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
+        }
+      ],
+      "expo-notifications",
+      "@react-native-google-signin/google-signin"
     ],
     "extra": {
       "eas": {

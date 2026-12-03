@@ -76,6 +76,7 @@ export default function HomeScreen({ navigation }) {
   };
 
   const handleQuickReserve = async (hotel) => {
+    if (reservingHotelId) return;
     if (!isAuthenticated) {
       navigation.navigate('Auth', { screen: 'Login' });
       return;
@@ -142,15 +143,15 @@ export default function HomeScreen({ navigation }) {
   }, [isAuthenticated]);
 
   const load = useCallback(async () => {
-    hotelsApi
+    const destPromise = hotelsApi
       .popularDestinations({ limit: 8 })
       .then((items) => setDestinations({ status: 'ready', items }))
       .catch(() => setDestinations({ status: 'error', items: [] }));
-    hotelsApi
+    const handpickedPromise = hotelsApi
       .handpickedHotels({ limit: 100 })
       .then((res) => setHandpicked({ status: 'ready', items: res.items ?? [], total: res.pagination?.total ?? res.total ?? (res.items?.length ?? 0) }))
       .catch(() => setHandpicked({ status: 'error', items: [], total: 0 }));
-    await loadUnreadCount();
+    await Promise.all([destPromise, handpickedPromise, loadUnreadCount()]);
   }, [loadUnreadCount]);
 
   useEffect(() => {
@@ -190,8 +191,10 @@ export default function HomeScreen({ navigation }) {
         occupancy: rooms,
       });
     } else if (destinationText?.trim()) {
+      const q = destinationText.trim();
       navigation.navigate('Search', {
-        label: destinationText.trim(),
+        destination: q,
+        label: q,
         checkIn,
         checkOut,
         occupancy: rooms,
@@ -418,6 +421,8 @@ const styles = StyleSheet.create({
     marginTop: -40,
     backgroundColor: colors.surfaceCard,
     borderRadius: radius.card,
+    borderWidth: 1.5,
+    borderColor: colors.brand600,
     padding: spacing.lg,
     gap: spacing.md,
     ...shadow.card,

@@ -48,9 +48,37 @@ export const registerSchema = z
     message: 'Passwords do not match',
   });
 
+const optionalText = (max) =>
+  z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? null : v),
+    z.string().trim().max(max).nullable().optional(),
+  );
+
 export const updateProfileSchema = z.object({
   firstName: nameField('First name'),
   lastName: nameField('Last name'),
+  phone: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? null : v),
+    z
+      .string()
+      .trim()
+      .refine((value) => /^\+?[0-9 ()-]{7,20}$/.test(value), 'Enter a valid phone number')
+      .nullable()
+      .optional(),
+  ),
+  dateOfBirth: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? null : v),
+    z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter date as YYYY-MM-DD').nullable().optional(),
+  ),
+  gender: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? null : v),
+    z.enum(['MALE', 'FEMALE', 'OTHER', 'PREFER_NOT_TO_SAY']).nullable().optional(),
+  ),
+  address: optionalText(255),
+  city: optionalText(100),
+  state: optionalText(100),
+  postalCode: optionalText(20),
+  country: optionalText(100),
 });
 
 export const forgotPasswordSchema = z.object({ email: emailField });

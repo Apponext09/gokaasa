@@ -19,7 +19,8 @@
       "autoIncrement": true,
       "channel": "production",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://gokaasa.com/api"
+        "EXPO_PUBLIC_API_URL": "https://gokaasa.com/api",
+        "EXPO_PUBLIC_GOOGLE_CLIENT_ID": "272286979453-5g7sf0u76ejfkv38lf2ej1djvcp8pnc6.apps.googleusercontent.com"
       },
       "android": {
         "buildType": "app-bundle"

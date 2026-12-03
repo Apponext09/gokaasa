@@ -245,4 +245,44 @@ describe('EditProfileScreen', () => {
       expect(utils.getByText('Resend reset link')).toBeTruthy();
     });
   });
+
+  test('saves optional gender, address, city, state, postalCode, and country fields', async () => {
+    mockUpdateProfile.mockResolvedValue({
+      id: 1,
+      firstName: 'Samarth',
+      lastName: 'Giram',
+      phone: '+91 9876543210',
+      gender: 'MALE',
+      address: '12 MG Road',
+      city: 'Pune',
+      state: 'Maharashtra',
+      postalCode: '411001',
+      country: 'India',
+    });
+
+    const utils = await render(<EditProfileScreen navigation={navigation} />);
+
+    await fireEvent.press(utils.getByText('Male'));
+    await fireEvent.changeText(utils.getByPlaceholderText('House / Street / Area'), '12 MG Road');
+    await fireEvent.changeText(utils.getByPlaceholderText('Mumbai'), 'Pune');
+    await fireEvent.changeText(utils.getByPlaceholderText('Maharashtra'), 'Maharashtra');
+    await fireEvent.changeText(utils.getByPlaceholderText('400001'), '411001');
+    await fireEvent.changeText(utils.getByPlaceholderText('India'), 'India');
+
+    await fireEvent.press(utils.getByText('Save changes'));
+
+    await waitFor(() => {
+      expect(mockUpdateProfile).toHaveBeenCalledWith({
+        firstName: 'Samarth',
+        lastName: 'Giram',
+        phone: '+91 9876543210',
+        gender: 'MALE',
+        address: '12 MG Road',
+        city: 'Pune',
+        state: 'Maharashtra',
+        postalCode: '411001',
+        country: 'India',
+      });
+    });
+  });
 });

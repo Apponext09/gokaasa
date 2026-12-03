@@ -38,6 +38,7 @@ export function MyTripsPage() {
   const requestedPage = Math.max(1, Number.parseInt(params.get('page') ?? '1', 10) || 1);
   const [state, setState] = useState({ items: [], loading: true, error: null });
   const [cancelling, setCancelling] = useState(null);
+  const [downloadingId, setDownloadingId] = useState(null);
   const [extendingTrip, setExtendingTrip] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -118,7 +119,15 @@ export function MyTripsPage() {
                         <Button
                           variant="secondary"
                           size="sm"
-                          onClick={() => downloadInvoice(trip).catch((err) => toast.error(normalizeError(err).message))}
+                          loading={downloadingId === trip.id}
+                          disabled={downloadingId === trip.id}
+                          onClick={() => {
+                            if (downloadingId === trip.id) return;
+                            setDownloadingId(trip.id);
+                            downloadInvoice(trip)
+                              .catch((err) => toast.error(normalizeError(err).message))
+                              .finally(() => setDownloadingId(null));
+                          }}
                         >
                           <Download className="h-3.5 w-3.5" aria-hidden="true" /> Invoice
                         </Button>

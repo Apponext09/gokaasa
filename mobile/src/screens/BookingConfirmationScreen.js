@@ -3,6 +3,7 @@ import { Animated, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../components/ScreenContainer.js';
 import { LoadingView } from '../components/LoadingView.js';
+import { ErrorView } from '../components/ErrorView.js';
 import { AppButton } from '../components/AppButton.js';
 import { FadeSlideIn } from '../components/FadeSlideIn.js';
 import { bookingsApi } from '../api/bookingsApi.js';
@@ -18,11 +19,21 @@ import { radius, shadow, spacing, typography } from '../theme/spacing.js';
  */
 export default function BookingConfirmationScreen({ route, navigation }) {
   const [booking, setBooking] = useState(route.params?.booking ?? null);
+  const [fetchError, setFetchError] = useState(null);
   const iconScale = useRef(new Animated.Value(0.4)).current;
+
+  const loadConfirmation = () => {
+    if (!route.params?.bookingId) return;
+    setFetchError(null);
+    bookingsApi
+      .booking(route.params.bookingId)
+      .then(setBooking)
+      .catch((err) => setFetchError(err?.message || 'Could not load booking confirmation.'));
+  };
 
   useEffect(() => {
     if (!booking && route.params?.bookingId) {
-      bookingsApi.booking(route.params.bookingId).then(setBooking).catch(() => {});
+      loadConfirmation();
     }
   }, [booking, route.params]);
 
@@ -31,7 +42,16 @@ export default function BookingConfirmationScreen({ route, navigation }) {
     Animated.spring(iconScale, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 10 }).start();
   }, [booking, iconScale]);
 
-  if (!booking) return <LoadingView label="Loading your confirmation…" />;
+  if (!booking) {
+    if (fetchError) {
+      return (
+        <ScreenContainer>
+          <ErrorView message={fetchError} onRetry={loadConfirmation} />
+        </ScreenContainer>
+      );
+    }
+    return <LoadingView label="Loading your confirmation…" />;
+  }
 
   const statusInfo = BOOKING_STATUS_LABEL[booking.status] ?? BOOKING_STATUS_LABEL.PAYMENT_PENDING;
   const confirmed = booking.status === 'CONFIRMED';

@@ -1,9 +1,19 @@
 import { config } from '../config/index.js';
 import { authService } from '../services/auth.service.js';
 import { emailChangeService } from '../services/emailChange.service.js';
+import { signupOtpService } from '../services/signupOtp.service.js';
 import { refreshCookieOptions, requestMeta, sendSession } from './sessionCookie.js';
 
 export const authController = {
+  async sendSignupOtp(req, res) {
+    return res.status(202).json(await signupOtpService.requestOtp(req.validated.body.email));
+  },
+
+  async verifySignupOtp(req, res) {
+    const { email, code } = req.validated.body;
+    return res.json(await signupOtpService.verifyOtp(email, code));
+  },
+
   async register(req, res) {
     const session = await authService.register(req.validated.body, requestMeta(req));
     return sendSession(res, 201, session);
@@ -61,6 +71,22 @@ export const authController = {
   async updateProfile(req, res) {
     const user = await authService.updateProfile(req.user.id, req.validated.body);
     return res.json({ user });
+  },
+
+  async uploadAvatar(req, res) {
+    const user = await authService.updateAvatar(req.user.id, req.file);
+    return res.json({ user });
+  },
+
+  async removeAvatar(req, res) {
+    const user = await authService.removeAvatar(req.user.id);
+    return res.json({ user });
+  },
+
+  async deleteAccount(req, res) {
+    const result = await authService.deleteAccount(req.user.id, req.validated.body);
+    res.clearCookie(config.auth.refreshCookieName, { ...refreshCookieOptions(), maxAge: undefined });
+    return res.json(result);
   },
 
   async pendingEmailChange(req, res) {

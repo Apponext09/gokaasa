@@ -267,7 +267,7 @@ export function ContactPage() {
       </section>
 
       {/* Support CTA */}
-      <section className="px-4 py-12 sm:px-6 lg:py-14">
+      <section id="faqs" className="px-4 py-12 sm:px-6 lg:py-14">
         <div className="mx-auto max-w-5xl overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-brand-950 px-6 py-10 shadow-[0_22px_55px_rgba(15,23,42,0.16)] sm:px-10 sm:py-12">
           <div className="mx-auto max-w-2xl text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10">

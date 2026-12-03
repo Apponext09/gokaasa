@@ -70,6 +70,7 @@ export function BookingSearchProvider({ children }) {
                     .slice(0, OCCUPANCY_LIMITS.maxChildrenPerRoom)
                     .map((age) => Math.max(OCCUPANCY_LIMITS.minAge, Math.min(OCCUPANCY_LIMITS.maxAge, Number(age) || 10)))
                 : [],
+              pets: Math.max(0, Math.min(OCCUPANCY_LIMITS.maxPetsPerRoom ?? 3, Number(r.pets) || 0)),
             }));
             setRoomsState(validRooms);
           }

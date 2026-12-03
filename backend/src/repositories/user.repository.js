@@ -20,7 +20,9 @@ async function assignRole(client, userId, roleCode) {
 
 const USER_COLUMNS = `
   u.id, u.email::text AS email, u.password_hash, u.first_name, u.last_name,
-  u.phone, u.is_active, u.email_verified_at, u.created_at, u.is_guest, u.hotel_review_access
+  u.phone, u.avatar_storage_key, u.date_of_birth::text AS date_of_birth, u.gender,
+  u.address, u.city, u.state, u.postal_code, u.country,
+  u.is_active, u.email_verified_at, u.created_at, u.is_guest, u.hotel_review_access
 `;
 
 function toUser(row, roles, permissions) {
@@ -31,6 +33,14 @@ function toUser(row, roles, permissions) {
     firstName: row.first_name,
     lastName: row.last_name,
     phone: row.phone,
+    avatarStorageKey: row.avatar_storage_key ?? null,
+    dateOfBirth: row.date_of_birth ?? null,
+    gender: row.gender ?? null,
+    address: row.address ?? null,
+    city: row.city ?? null,
+    state: row.state ?? null,
+    postalCode: row.postal_code ?? null,
+    country: row.country ?? null,
     isActive: row.is_active,
     emailVerifiedAt: row.email_verified_at,
     createdAt: row.created_at,
@@ -142,19 +152,29 @@ export const userRepository = {
     );
   },
 
-  /** Self-service profile edit: the authenticated user changing their own display name and phone. */
-  async updateName(client, userId, { firstName, lastName, phone }) {
-    if (phone !== undefined) {
-      await client.query(
-        `UPDATE users SET first_name = $2, last_name = $3, phone = $4, updated_at = now() WHERE id = $1`,
-        [userId, firstName, lastName, phone || null],
-      );
-    } else {
-      await client.query(
-        `UPDATE users SET first_name = $2, last_name = $3, updated_at = now() WHERE id = $1`,
-        [userId, firstName, lastName],
-      );
+  /** Self-service profile edit: updates name and any optional profile fields provided. */
+  async updateName(client, userId, details) {
+    const fieldMap = [
+      ['firstName', 'first_name'],
+      ['lastName', 'last_name'],
+      ['phone', 'phone'],
+      ['dateOfBirth', 'date_of_birth'],
+      ['gender', 'gender'],
+      ['address', 'address'],
+      ['city', 'city'],
+      ['state', 'state'],
+      ['postalCode', 'postal_code'],
+      ['country', 'country'],
+    ];
+    const sets = ['updated_at = now()'];
+    const values = [userId];
+    for (const [key, col] of fieldMap) {
+      if (details[key] !== undefined) {
+        values.push(details[key] || null);
+        sets.push(`${col} = $${values.length}`);
+      }
     }
+    await client.query(`UPDATE users SET ${sets.join(', ')} WHERE id = $1`, values);
   },
 
   async touchLastLogin(userId) {
@@ -164,5 +184,49 @@ export const userRepository = {
   /** Partner self-service registration verifies the account's email via OTP before it can sign in with it. */
   async markEmailVerified(client, userId) {
     await client.query(`UPDATE users SET email_verified_at = now(), updated_at = now() WHERE id = $1`, [userId]);
+  },
+
+  async updateAvatar(client, userId, avatarStorageKey) {
+    await client.query(`UPDATE users SET avatar_storage_key = $2, updated_at = now() WHERE id = $1`, [userId, avatarStorageKey ?? null]);
+  },
+
+  async hasActiveUpcomingBooking(client, userId) {
+    const { rowCount } = await client.query(
+      `SELECT 1 FROM bookings
+        WHERE user_id = $1
+          AND status IN ('CONFIRMED', 'REFUND_PENDING')
+          AND check_out >= CURRENT_DATE
+        LIMIT 1`,
+      [userId],
+    );
+    return rowCount > 0;
+  },
+
+  async softDeleteAndAnonymize(client, userId, { anonymizedEmail, unusablePasswordHash }) {
+    await client.query(
+      `UPDATE users
+          SET email = $2,
+              password_hash = $3,
+              first_name = 'Deleted',
+              last_name = 'User',
+              phone = NULL,
+              avatar_storage_key = NULL,
+              date_of_birth = NULL,
+              gender = NULL,
+              address = NULL,
+              city = NULL,
+              state = NULL,
+              postal_code = NULL,
+              country = NULL,
+              is_active = FALSE,
+              deleted_at = now(),
+              updated_at = now()
+        WHERE id = $1`,
+      [userId, anonymizedEmail, unusablePasswordHash],
+    );
+    await client.query(
+      `UPDATE user_push_tokens SET is_active = FALSE, updated_at = now() WHERE user_id = $1`,
+      [userId],
+    );
   },
 };

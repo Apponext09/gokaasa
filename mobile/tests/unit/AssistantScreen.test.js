@@ -15,6 +15,7 @@ jest.mock('../../src/api/assistantApi.js', () => ({
 }));
 
 import { hotelsApi } from '../../src/api/hotelsApi.js';
+import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 
 /**
  * A render-level smoke test for the mobile Booking Assistant: catches wiring bugs (bad imports, a
@@ -67,5 +68,33 @@ describe('AssistantScreen', () => {
     await waitFor(() => expect(screen.getByLabelText('Close chat')).toBeTruthy());
     fireEvent.press(screen.getByLabelText('Close chat'));
     expect(navigation.goBack).toHaveBeenCalledTimes(1);
+  });
+
+  test('tapping the mic button requests permission and starts speech recognition when granted', async () => {
+    ExpoSpeechRecognitionModule.requestPermissionsAsync.mockResolvedValueOnce({ granted: true });
+    await renderScreen();
+    const micBtn = await screen.findByLabelText('Tap to speak');
+    fireEvent.press(micBtn);
+
+    await waitFor(() => {
+      expect(ExpoSpeechRecognitionModule.requestPermissionsAsync).toHaveBeenCalled();
+      expect(ExpoSpeechRecognitionModule.start).toHaveBeenCalledWith({
+        lang: 'en-IN',
+        interimResults: true,
+        continuous: false,
+      });
+    });
+  });
+
+  test('tapping the mic button shows an error and does not start recognition when permission is denied', async () => {
+    ExpoSpeechRecognitionModule.requestPermissionsAsync.mockResolvedValueOnce({ granted: false });
+    await renderScreen();
+    const micBtn = await screen.findByLabelText('Tap to speak');
+    fireEvent.press(micBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText('Microphone access was denied. You can still type your request.')).toBeTruthy();
+    });
+    expect(ExpoSpeechRecognitionModule.start).not.toHaveBeenCalled();
   });
 });

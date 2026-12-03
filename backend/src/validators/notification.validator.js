@@ -8,3 +8,14 @@ export const notificationListQuery = z.object({
 export const notificationIdParam = z.object({
   id: z.coerce.number().int().positive(),
 });
+
+const EXPO_PUSH_TOKEN_RE = /^(ExponentPushToken|ExpoPushToken)\[[^\]]+\]$/;
+
+export const registerPushTokenSchema = z.object({
+  token: z.string().trim().min(10).max(255).regex(EXPO_PUSH_TOKEN_RE, 'Invalid Expo push token'),
+  platform: z.enum(['ios', 'android', 'web']).default('android'),
+});
+
+export const unregisterPushTokenSchema = z.object({
+  token: z.string().trim().min(10).max(255).regex(EXPO_PUSH_TOKEN_RE, 'Invalid Expo push token'),
+});

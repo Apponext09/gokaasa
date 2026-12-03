@@ -230,11 +230,15 @@ export default function RoomSelectionScreen({ route, navigation }) {
   const nights = nightsBetween(stayCheckIn, stayCheckOut);
 
   useEffect(() => {
+    let cancelled = false;
     setState({ status: 'loading', data: null, error: null });
     hotelsApi
       .availability(hotelSlug, { checkIn: stayCheckIn, checkOut: stayCheckOut, occ: formatOccupancy(stayOccupancy) })
-      .then((data) => setState({ status: 'ready', data, error: null }))
-      .catch((err) => setState({ status: 'error', data: null, error: err.message }));
+      .then((data) => !cancelled && setState({ status: 'ready', data, error: null }))
+      .catch((err) => !cancelled && setState({ status: 'error', data: null, error: err.message }));
+    return () => {
+      cancelled = true;
+    };
   }, [hotelSlug, stayCheckIn, stayCheckOut, stayOccupancy]);
 
   const handleSearchApply = (newCheckIn, newCheckOut, newOccupancy) => {

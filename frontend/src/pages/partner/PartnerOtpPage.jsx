@@ -20,6 +20,7 @@ export function PartnerOtpPage() {
 
   const [formError, setFormError] = useState(null);
   const [resent, setResent] = useState(false);
+  const [resending, setResending] = useState(false);
 
   const form = useForm({ resolver: zodResolver(otpVerifySchema), defaultValues: { email: email ?? '', code: '' } });
   const { register, handleSubmit, formState } = form;
@@ -37,13 +38,17 @@ export function PartnerOtpPage() {
   };
 
   const onResend = async () => {
+    if (resending) return;
     setFormError(null);
     setResent(false);
+    setResending(true);
     try {
       await partnerApi.resendOtp({ email });
       setResent(true);
     } catch (error) {
       setFormError(normalizeError(error).message);
+    } finally {
+      setResending(false);
     }
   };
 
@@ -83,7 +88,9 @@ export function PartnerOtpPage() {
             </Button>
 
             <div className="flex items-center justify-between text-sm">
-              <button type="button" onClick={onResend} className="font-semibold text-brand-600 hover:underline">Resend code</button>
+              <button type="button" onClick={onResend} disabled={resending} className="font-semibold text-brand-600 hover:underline disabled:opacity-50">
+                {resending ? 'Sending…' : 'Resend code'}
+              </button>
               <Link to="/partner/register" className="text-[var(--text-muted)] hover:text-[var(--text-strong)]">Edit details</Link>
             </div>
           </form>

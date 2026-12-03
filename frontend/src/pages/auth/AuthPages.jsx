@@ -85,6 +85,7 @@ function PasswordInput({
   id,
   autoComplete,
   invalid,
+  disabled,
   registerField,
 }) {
   const [visible, setVisible] = useState(false);
@@ -96,6 +97,7 @@ function PasswordInput({
         type={visible ? 'text' : 'password'}
         autoComplete={autoComplete}
         invalid={invalid}
+        disabled={disabled}
         className="pr-11"
         {...registerField}
       />
@@ -638,6 +640,13 @@ export function RegisterPage() {
 
   const [formError, setFormError] = useState(null);
   const [consent, setConsent] = useState(false);
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [otpBusy, setOtpBusy] = useState(false);
+  const [otpError, setOtpError] = useState('');
+  const [otpInfo, setOtpInfo] = useState('');
+  const [emailVerificationToken, setEmailVerificationToken] = useState('');
+  const [verifiedEmail, setVerifiedEmail] = useState('');
 
   const form = useForm({
     resolver: zodResolver(registerSchema),
@@ -656,12 +665,76 @@ export function RegisterPage() {
     handleSubmit,
     formState,
     setError,
+    getValues,
+    watch,
   } = form;
 
   const errors = formState.errors;
+  const currentEmail = (watch('email') ?? '').trim().toLowerCase();
+  const isEmailVerified = Boolean(emailVerificationToken) && verifiedEmail === currentEmail;
+
+  const handleSendOtp = async () => {
+    const emailVal = (getValues('email') ?? '').trim().toLowerCase();
+    if (!emailVal || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+      setError('email', { type: 'manual', message: 'Enter a valid email address first' });
+      return;
+    }
+    setOtpError('');
+    setOtpInfo('');
+    setOtpBusy(true);
+    try {
+      const res = await authApi.sendSignupOtp({ email: emailVal });
+      setOtpSent(true);
+      setOtpCode('');
+      setEmailVerificationToken('');
+      setVerifiedEmail('');
+      setOtpInfo(res?.message || `Verification code sent to ${emailVal}.`);
+    } catch (err) {
+      const normalized = normalizeError(err);
+      setOtpError(normalized.message || 'Could not send verification code.');
+    } finally {
+      setOtpBusy(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    const emailVal = (getValues('email') ?? '').trim().toLowerCase();
+    if (!/^\d{6}$/.test(otpCode.trim())) {
+      setOtpError('Enter the 6-digit verification code.');
+      return;
+    }
+    setOtpError('');
+    setOtpBusy(true);
+    try {
+      const res = await authApi.verifySignupOtp({ email: emailVal, code: otpCode.trim() });
+      setEmailVerificationToken(res.emailVerificationToken);
+      setVerifiedEmail(emailVal);
+      setOtpInfo('');
+      toast.success('Email verified');
+    } catch (err) {
+      const normalized = normalizeError(err);
+      setOtpError(normalized.message || 'Invalid verification code.');
+    } finally {
+      setOtpBusy(false);
+    }
+  };
+
+  const handleResetEmailVerification = () => {
+    setEmailVerificationToken('');
+    setVerifiedEmail('');
+    setOtpSent(false);
+    setOtpCode('');
+    setOtpError('');
+    setOtpInfo('');
+  };
 
   const onSubmit = async (values) => {
     setFormError(null);
+
+    if (!isEmailVerified) {
+      setFormError('Please verify your email address with the 6-digit OTP first.');
+      return;
+    }
 
     if (!consent) {
       setFormError(
@@ -679,6 +752,7 @@ export function RegisterPage() {
       await registerAccount({
         ...payload,
         phone: payload.phone || undefined,
+        emailVerificationToken,
       });
 
       toast.success('Welcome to Gokaasa');
@@ -769,14 +843,26 @@ export function RegisterPage() {
             label="Email address"
             error={errors.email?.message}
           >
-            <Input
-              id="email"
-              type="email"
-              autoComplete="email"
-              placeholder="you@example.com"
-              invalid={!!errors.email}
-              {...register('email')}
-            />
+            <div className="flex gap-2">
+              <Input
+                id="email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                readOnly={isEmailVerified}
+                invalid={!!errors.email}
+                {...register('email')}
+              />
+              {isEmailVerified ? (
+                <Button type="button" variant="ghost" size="sm" onClick={handleResetEmailVerification}>
+                  Change
+                </Button>
+              ) : (
+                <Button type="button" variant="outline" size="sm" onClick={handleSendOtp} disabled={otpBusy}>
+                  {otpBusy ? 'Sending...' : otpSent ? 'Resend' : 'Verify'}
+                </Button>
+              )}
+            </div>
           </FormField>
 
           <FormField
@@ -796,6 +882,33 @@ export function RegisterPage() {
           </FormField>
         </div>
 
+        {/* INLINE EMAIL OTP VERIFICATION */}
+        {isEmailVerified ? (
+          <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">
+            <span>Email verified</span>
+          </div>
+        ) : otpSent ? (
+          <div className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-muted)]/60 p-3">
+            {otpInfo && <p className="text-xs text-[var(--text-muted)]">{otpInfo}</p>}
+            <div className="flex gap-2">
+              <Input
+                id="signup-otp"
+                inputMode="numeric"
+                maxLength={6}
+                placeholder="Enter 6-digit OTP"
+                value={otpCode}
+                onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              />
+              <Button type="button" size="sm" onClick={handleVerifyOtp} disabled={otpBusy || otpCode.length !== 6}>
+                {otpBusy ? 'Checking...' : 'Verify OTP'}
+              </Button>
+            </div>
+            {otpError && <p className="text-xs text-danger-600">{otpError}</p>}
+          </div>
+        ) : otpError ? (
+          <p className="text-xs text-danger-600">{otpError}</p>
+        ) : null}
+
         {/* PASSWORD & CONFIRM PASSWORD */}
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -807,6 +920,7 @@ export function RegisterPage() {
             <PasswordInput
               id="password"
               autoComplete="new-password"
+              disabled={!isEmailVerified}
               invalid={!!errors.password}
               registerField={register('password')}
             />
@@ -820,6 +934,7 @@ export function RegisterPage() {
             <PasswordInput
               id="confirmPassword"
               autoComplete="new-password"
+              disabled={!isEmailVerified}
               invalid={!!errors.confirmPassword}
               registerField={register('confirmPassword')}
             />
@@ -850,7 +965,7 @@ export function RegisterPage() {
             <span className="text-[11px] leading-4 text-[var(--text-muted)]">
               I agree to Gokaasa&apos;s{' '}
               <Link
-                to="/privacy"
+                to="/contact#privacy"
                 target="_blank"
                 className="font-semibold text-brand-600 hover:underline"
               >
@@ -858,7 +973,7 @@ export function RegisterPage() {
               </Link>{' '}
               and{' '}
               <Link
-                to="/terms"
+                to="/contact#terms"
                 target="_blank"
                 className="font-semibold text-brand-600 hover:underline"
               >

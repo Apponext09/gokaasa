@@ -32,6 +32,7 @@ export function PartnerApplicationDetailPage() {
   const [rejecting, setRejecting] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
   const [showReject, setShowReject] = useState(false);
+  const [loadingDocId, setLoadingDocId] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -45,11 +46,17 @@ export function PartnerApplicationDetailPage() {
   }, [userId]);
 
   const viewDocument = async (docId) => {
+    if (loadingDocId === docId) return;
+    setLoadingDocId(docId);
     try {
       const blob = await adminApi.partnerDocumentBlob(userId, docId);
-      window.open(URL.createObjectURL(blob), '_blank', 'noopener');
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank', 'noopener');
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (err) {
       setActionError(normalizeError(err).message);
+    } finally {
+      setLoadingDocId(null);
     }
   };
 
@@ -147,7 +154,7 @@ export function PartnerApplicationDetailPage() {
                     <p className="text-xs text-[var(--text-muted)]">Uploaded {formatDateTime(doc.uploadedAt)}</p>
                   </div>
                 </div>
-                <Button variant="secondary" size="sm" onClick={() => viewDocument(doc.id)}>
+                <Button variant="secondary" size="sm" loading={loadingDocId === doc.id} disabled={loadingDocId === doc.id} onClick={() => viewDocument(doc.id)}>
                   View <ExternalLink className="h-3.5 w-3.5" />
                 </Button>
               </div>

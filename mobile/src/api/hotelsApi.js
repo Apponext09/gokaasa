@@ -17,6 +17,7 @@ export const hotelsApi = {
   // that id into a URL. Don't render these items with HotelCard as-is; it expects `hotel.image.url`.
   featuredHotels: (limit = 8) => api.get('/hotels', { params: { limit } }).then((r) => r.data.items),
   handpickedHotels: (params) => api.get('/hotels/handpicked', { params }).then((r) => r.data),
+  nearbyHotels: (params) => api.get('/hotels/nearby', { params }).then((r) => r.data),
   amenities: () => api.get('/amenities').then((r) => r.data.amenities),
   catalog: (kind) => api.get(`/catalogs/${kind}`).then((r) => r.data.items),
   hotel: (ref) => api.get(`/hotels/${encodeURIComponent(ref)}`).then((r) => r.data.hotel),

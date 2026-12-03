@@ -223,7 +223,8 @@ export const couponService = {
     if (!file?.buffer?.length) throw AppError.badRequest('Choose an image to upload');
     const detected = detectImageType(file.buffer);
     if (!detected) throw AppError.unsupportedMediaType('The file is not a valid JPEG, PNG or WebP image');
-    if (detected.mime !== file.mimetype) throw AppError.unsupportedMediaType('The file contents do not match its declared type');
+    const declaredMime = file.mimetype === 'image/jfif' || file.mimetype === 'image/pjpeg' ? 'image/jpeg' : file.mimetype;
+    if (detected.mime !== declaredMime) throw AppError.unsupportedMediaType('The file contents do not match its declared type');
 
     const storage = getStorage();
     const storageKey = `offers/${id}/${randomUUID()}.${detected.ext}`;

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, Linking, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { FlatList, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../components/ScreenContainer.js';
@@ -14,12 +14,13 @@ import { FadeSlideIn } from '../components/FadeSlideIn.js';
 import { StaySearchBar } from '../components/StaySearchBar.js';
 import { HotelReviewsSection } from '../components/HotelReviewsSection.js';
 import { hotelsApi } from '../api/hotelsApi.js';
+import { api, PRODUCTION_API_URL } from '../api/client.js';
 import { resolveImageUrl } from '../utils/imageUrl.js';
 import { useAuth } from '../context/AuthContext.js';
 import { useWishlist } from '../context/WishlistContext.js';
 import { useBookingSearch } from '../context/BookingSearchContext.js';
 import { PROPERTY_TYPE_LABEL } from '../constants/booking.js';
-import { todayIso, addDaysIso, formatTime12Hour } from '../utils/format.js';
+import { todayIso, addDaysIso, formatTime12Hour, slugifyPlace } from '../utils/format.js';
 import { colors } from '../theme/colors.js';
 import { radius, shadow, spacing, typography } from '../theme/spacing.js';
 
@@ -83,6 +84,23 @@ export default function HotelDetailsScreen({ route, navigation }) {
     searchCtx.setStay({ checkIn: newCheckIn, checkOut: newCheckOut, rooms: newOccupancy });
   };
 
+  const handleShare = async () => {
+    const rawBase = api?.defaults?.baseURL || PRODUCTION_API_URL;
+    const webOrigin = String(rawBase).replace(/\/api\/?$/i, '').replace(/\/+$/, '');
+    const citySlug = slugifyPlace(hotel.city);
+    const hotelPath = citySlug && hotel.slug ? `/hotels/${citySlug}/${hotel.slug}` : `/hotels/${hotel.slug}`;
+    const url = `${webOrigin}${hotelPath}`;
+    try {
+      await Share.share({
+        title: hotel.name,
+        message: `${hotel.name}${hotel.city ? `, ${hotel.city}` : ''} — ${url}`,
+        url,
+      });
+    } catch {
+      // Cancelled by the user or unavailable on this device.
+    }
+  };
+
   return (
     <ScreenContainer edges={['bottom']}>
       {/* ── Stay search bar — above the gallery, full-width at top ── */}
@@ -129,17 +147,28 @@ export default function HotelDetailsScreen({ route, navigation }) {
               <Text style={styles.countChipText}>{activeImage + 1}/{images.length}</Text>
             </View>
           )}
-          {isAuthenticated && (
+          <View style={styles.galleryTopActions}>
+            {isAuthenticated && (
+              <Pressable
+                onPress={() => toggle(hotel.id)}
+                style={styles.galleryActionButton}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
+              >
+                <Ionicons name={wishlisted ? 'heart' : 'heart-outline'} size={20} color={wishlisted ? colors.danger600 : colors.textStrong} />
+              </Pressable>
+            )}
             <Pressable
-              onPress={() => toggle(hotel.id)}
-              style={styles.galleryWishlistButton}
+              onPress={handleShare}
+              style={styles.galleryActionButton}
               hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
+              accessibilityLabel="Share hotel"
             >
-              <Ionicons name={wishlisted ? 'heart' : 'heart-outline'} size={20} color={wishlisted ? colors.danger600 : colors.textStrong} />
+              <Ionicons name="share-social-outline" size={20} color={colors.textStrong} />
             </Pressable>
-          )}
+          </View>
         </View>
 
         <FadeSlideIn style={styles.body}>
@@ -174,7 +203,14 @@ export default function HotelDetailsScreen({ route, navigation }) {
             return (
               <Pressable
                 style={styles.mapButton}
-                onPress={() => Linking.openURL(mapUrl)}
+                onPress={async () => {
+                  try {
+                    const supported = await Linking.canOpenURL(mapUrl);
+                    if (supported) await Linking.openURL(mapUrl);
+                  } catch {
+                    // Ignore unsupported map URL errors
+                  }
+                }}
                 accessibilityRole="link"
                 accessibilityLabel="View on map"
               >
@@ -301,8 +337,11 @@ const styles = StyleSheet.create({
   // with the hotel name for space in the title row below. 40dp visual size plus an 8dp hitSlop on the
   // Pressable gives a full 44dp+ effective touch target, the minimum comfortable size for a frequently-
   // tapped control.
-  galleryWishlistButton: {
-    position: 'absolute', top: spacing.md, left: spacing.md, width: 40, height: 40, borderRadius: 20,
+  galleryTopActions: {
+    position: 'absolute', top: spacing.md, left: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+  },
+  galleryActionButton: {
+    width: 40, height: 40, borderRadius: 20,
     backgroundColor: 'rgba(255,255,255,0.92)', alignItems: 'center', justifyContent: 'center',
   },
   body: { padding: spacing.lg, gap: spacing.sm },

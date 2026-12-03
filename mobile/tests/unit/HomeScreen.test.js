@@ -2,6 +2,10 @@ import { screen, waitFor, fireEvent } from '@testing-library/react-native';
 import HomeScreen from '../../src/screens/HomeScreen.js';
 import { renderWithSafeArea } from '../testUtils/renderWithSafeArea.js';
 
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useFocusEffect: jest.fn(),
+}));
 jest.mock('../../src/api/hotelsApi.js', () => ({
   hotelsApi: {
     popularDestinations: jest.fn(() => Promise.resolve([{ destination: 'goa', label: 'Goa', hotelCount: 12, imageUrl: '/media/destinations/goa.jpg' }])),
@@ -16,6 +20,7 @@ jest.mock('../../src/context/AuthContext.js', () => ({ useAuth: () => ({ user: {
 jest.mock('../../src/context/WishlistContext.js', () => ({ useWishlist: () => ({ isWishlisted: () => false, toggle: jest.fn() }) }));
 
 import { notificationsApi } from '../../src/api/notificationsApi.js';
+import { hotelsApi } from '../../src/api/hotelsApi.js';
 
 /**
  * Smoke test for the home screen, previously untested. Also the regression test for the notification bell

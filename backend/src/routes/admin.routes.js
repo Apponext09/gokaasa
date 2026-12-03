@@ -271,7 +271,7 @@ adminRouter.delete('/coupons/:id', validate({ params: couponIdParam }), requireP
 
 // Minimal hotel lookup used by Sales when an offer applies to selected properties. It intentionally
 // excludes addresses, contacts, status internals and editing links.
-adminRouter.get('/lookups/hotels', async (_req, res) => {
+adminRouter.get('/lookups/hotels', requirePermission('offer.manage'), async (_req, res) => {
   const { rows } = await pool.query(
     `SELECT id, name, city FROM hotels WHERE deleted_at IS NULL ORDER BY name, id LIMIT 500`,
   );

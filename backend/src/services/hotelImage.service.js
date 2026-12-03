@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { lookup } from 'node:dns/promises';
+import { isIP } from 'node:net';
 import { config } from '../config/index.js';
 import { withTransaction } from '../db/pool.js';
 import { hotelRepository } from '../repositories/hotel.repository.js';
@@ -101,6 +103,69 @@ async function storeAndInsertImage(hotelId, { buffer, mimetype, category, altTex
   }
 }
 
+function isPrivateIpv4(ip) {
+  const parts = ip.split('.').map(Number);
+  if (parts.length !== 4 || parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return true;
+  const [a, b] = parts;
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 192 && b === 0 && (parts[2] === 0 || parts[2] === 2)) return true;
+  if (a === 198 && (b === 18 || b === 19 || (b === 51 && parts[2] === 100))) return true;
+  if (a === 203 && b === 0 && parts[2] === 113) return true;
+  if (a >= 224) return true;
+  return false;
+}
+
+function isBlockedIp(rawIp) {
+  const ip = String(rawIp || '').toLowerCase();
+  if (!ip) return true;
+  if (isIP(ip) === 4) return isPrivateIpv4(ip);
+  if (isIP(ip) !== 6) return true;
+  if (ip === '::' || ip === '::1') return true;
+  if (ip.startsWith('::ffff:')) return isPrivateIpv4(ip.slice(7));
+  if (ip.startsWith('fc') || ip.startsWith('fd')) return true;
+  if (/^fe[89ab]/.test(ip)) return true;
+  if (ip.startsWith('ff')) return true;
+  return false;
+}
+
+async function assertSafePublicImageUrl(sourceUrl) {
+  let parsed;
+  try {
+    parsed = new URL(sourceUrl);
+  } catch {
+    throw AppError.badRequest('Enter a valid image URL.');
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw AppError.badRequest('Only HTTP and HTTPS image URLs are allowed.');
+  }
+  if (parsed.username || parsed.password) {
+    throw AppError.badRequest('Image URLs must not contain credentials.');
+  }
+  const hostname = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (!hostname || hostname === 'localhost' || hostname.endsWith('.local') || hostname.endsWith('.internal')) {
+    throw AppError.badRequest('Private or local image URLs are not allowed.');
+  }
+  if (isIP(hostname)) {
+    if (isBlockedIp(hostname)) {
+      throw AppError.badRequest('Private or local IP addresses are not allowed.');
+    }
+    return;
+  }
+  let addresses;
+  try {
+    addresses = await lookup(hostname, { all: true });
+  } catch {
+    throw AppError.badRequest('Could not resolve that image host. Check the address and try again.');
+  }
+  if (!addresses?.length || addresses.some((entry) => isBlockedIp(entry.address))) {
+    throw AppError.badRequest('Private or local image URLs are not allowed.');
+  }
+}
+
 export const hotelImageService = {
   async list(hotelId) {
     const rows = await hotelImageRepository.listActive(hotelId);
@@ -127,9 +192,15 @@ export const hotelImageService = {
     if (!hotel) throw AppError.notFound('Hotel not found');
     if (hotel.status === 'ARCHIVED') throw AppError.conflict('Archived hotels are read-only');
 
+    await assertSafePublicImageUrl(sourceUrl);
+
     let response;
     try {
-      response = await fetch(sourceUrl, { signal: AbortSignal.timeout(8000), headers: { 'User-Agent': config.hotelImport.osmUserAgent } });
+      response = await fetch(sourceUrl, {
+        signal: AbortSignal.timeout(8000),
+        redirect: 'error',
+        headers: { 'User-Agent': config.hotelImport.osmUserAgent },
+      });
     } catch {
       throw AppError.badRequest('Could not download an image from that URL. Check the address and try again.');
     }

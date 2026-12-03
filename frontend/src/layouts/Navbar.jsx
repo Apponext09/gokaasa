@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 
 import { NotificationBell } from '@/components/shared/NotificationBell.jsx';
+import { SafeImage } from '@/components/shared/SafeImage.jsx';
 import { useAuth } from '@/features/auth/AuthContext.jsx';
 import { useHomepageBackground } from '@/features/home/HomepageBackgroundContext.jsx';
 import { cn } from '@/lib/utils.js';
@@ -205,8 +206,21 @@ function DesktopNavLink({ to, label, icon: Icon, iconColor, isActive }) {
 ========================================================= */
 
 function MyProfileLink({ compact = false }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const to = isAuthenticated ? '/profile' : '/login';
+  const avatarIcon = user?.avatarUrl ? (
+    <SafeImage
+      src={user.avatarUrl}
+      alt="Profile"
+      className={compact ? 'h-6 w-6 rounded-full object-cover' : 'h-[21px] w-[21px] rounded-full object-cover'}
+    />
+  ) : (
+    <UserRound
+      className={compact ? 'h-5 w-5' : 'h-[21px] w-[21px]'}
+      style={{ color: '#60A5FA' }}
+      aria-hidden="true"
+    />
+  );
 
   if (compact) {
     return (
@@ -216,11 +230,7 @@ function MyProfileLink({ compact = false }) {
         title="My Profile"
         className="flex h-10 w-10 items-center justify-center rounded-full text-white/90 transition-colors duration-200 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9B66F]"
       >
-        <UserRound
-          className="h-5 w-5"
-          style={{ color: '#60A5FA' }}
-          aria-hidden="true"
-        />
+        {avatarIcon}
       </Link>
     );
   }
@@ -230,11 +240,7 @@ function MyProfileLink({ compact = false }) {
       to={to}
       className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-white/20 bg-white/[0.08] px-3 py-2 text-[14.5px] font-semibold text-white shadow-sm transition-colors duration-200 hover:border-white/35 hover:bg-white/[0.15] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9B66F]"
     >
-      <UserRound
-        className="h-[21px] w-[21px]"
-        style={{ color: '#60A5FA' }}
-        aria-hidden="true"
-      />
+      {avatarIcon}
 
       My Profile
     </Link>

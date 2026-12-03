@@ -22,6 +22,10 @@ test('local storage only accepts server-generated keys', async () => {
     await storage.put(homepage, Buffer.from('RIFF\0\0\0\0WEBP', 'binary'));
     assert.equal(storage.publicUrl(homepage), `/media/${homepage}`);
 
+    const avatar = 'avatars/4/3b4d5c6e-7f80-4a91-8ba2-9cb3d4e5f634.png';
+    await storage.put(avatar, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    assert.equal(storage.publicUrl(avatar), `/media/${avatar}`);
+
     for (const bad of ['../secret.jpg', 'hotels/7/../../x.jpg', 'hotels/7/photo.jpg', '/etc/passwd', 'hotels/7/0b1d2c3e-4f50-4a61-8b72-9c83d4e5f601.exe']) {
       await assert.rejects(() => storage.put(bad, Buffer.from('x')), /unsafe storage key/, bad);
       assert.throws(() => storage.publicUrl(bad), /unsafe storage key/, bad);

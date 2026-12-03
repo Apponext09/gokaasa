@@ -496,7 +496,7 @@ function HomeHotelListing({ search = null, onSearch = null, geolocation, authSta
 export function HomePage() {
   const { status, user, isStaff } = useAuth();
   const customerView = !isStaff || isStaffCustomerView();
-  const geolocation = useGeolocation({ autoRequest: status !== 'loading' && customerView });
+  const geolocation = useGeolocation({ autoRequest: false });
   // `.customer-home` (index.css) has its own opaque background. When the shared Navbar+Hero backdrop
   // (CustomerLayout's HomepageHeroBackdrop) is active, this root div sits directly in front of it in the
   // DOM, so its opaque background would otherwise hide the backdrop everywhere HeroSection is transparent.

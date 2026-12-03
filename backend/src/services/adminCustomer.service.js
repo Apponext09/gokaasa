@@ -22,7 +22,9 @@ function toCustomerRow(row) {
     name: [row.first_name, row.last_name].filter(Boolean).join(' '),
     email: row.email,
     phone: row.phone,
+    gender: row.gender ?? null,
     isActive: row.is_active,
+    deletedAt: row.deleted_at ?? null,
     bookingsCount: row.bookings_count,
     totalSpendMinor: Number(row.total_spend_minor),
     lastBookingAt: row.last_booking_at,
@@ -67,7 +69,9 @@ export const adminCustomerService = {
       name: [customer.first_name, customer.last_name].filter(Boolean).join(' '),
       email: customer.email,
       phone: customer.phone,
+      gender: customer.gender ?? null,
       isActive: customer.is_active,
+      deletedAt: customer.deleted_at ?? null,
       joinedAt: customer.created_at,
       bookings: bookings.items,
       payments: payments.items,
@@ -80,6 +84,7 @@ export const adminCustomerService = {
   async setStatus(customerId, isActive, actor) {
     const customer = await adminCustomerRepository.findById(customerId);
     if (!customer) throw AppError.notFound('Customer not found');
+    if (customer.deleted_at) throw AppError.badRequest('Deleted accounts cannot be reactivated');
     if (customer.is_active === isActive) return this.detail(customerId, actor);
 
     await withTransaction(async (client) => {
@@ -104,7 +109,7 @@ export const adminCustomerService = {
     const { rows } = await adminCustomerRepository.list({ ...query, page: 1, limit: EXPORT_CAP }, hotelIds);
     const items = rows.map(toCustomerRow).map((row) => ({ ...row, totalSpendRupees: (row.totalSpendMinor / 100).toFixed(2) }));
     return toCsv(items, [
-      { key: 'name', header: 'Customer' }, { key: 'email', header: 'Email' }, { key: 'phone', header: 'Phone' },
+      { key: 'name', header: 'Customer' }, { key: 'email', header: 'Email' }, { key: 'phone', header: 'Phone' }, { key: 'gender', header: 'Gender' },
       { key: 'bookingsCount', header: 'Bookings' }, { key: 'totalSpendRupees', header: 'Total Spend (INR)' },
       { key: 'lastBookingAt', header: 'Last Booking' }, { key: 'joinedAt', header: 'Joined' },
     ]);

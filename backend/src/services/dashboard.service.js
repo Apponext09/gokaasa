@@ -124,8 +124,10 @@ export const dashboardService = {
         `SELECT to_char(d.day, 'YYYY-MM-DD') AS date,
                 COALESCE(SUM(p.amount_minor), 0)::bigint AS collected_minor
            FROM generate_series($1::date, $2::date, interval '1 day') AS d(day)
-           LEFT JOIN payments p ON date_trunc('day', p.paid_at) = d.day AND p.status = 'SUCCESS'
-           LEFT JOIN bookings b ON b.id = p.booking_id ${revenueSeriesFilter}
+           LEFT JOIN (
+             payments p
+             INNER JOIN bookings b ON b.id = p.booking_id ${revenueSeriesFilter}
+           ) ON date_trunc('day', p.paid_at) = d.day AND p.status = 'SUCCESS'
           GROUP BY d.day ORDER BY d.day`,
         revenueSeriesParams,
       )

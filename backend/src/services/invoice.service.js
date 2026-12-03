@@ -1,6 +1,7 @@
 import PDFDocument from 'pdfkit';
 import { bookingService } from './booking.service.js';
 import { adminBookingService } from './adminBooking.service.js';
+import { formatTime12Hour } from '../utils/hotelTime.js';
 
 const NAVY = '#1e3a5f';
 const INK = '#121a28';
@@ -55,8 +56,10 @@ export function renderInvoicePdf(booking) {
   rightY += 15;
   doc.text(booking.hotel.name, 310, rightY, { width: 235 }); rightY += 13;
   if (booking.hotel.address) { doc.text(booking.hotel.address, 310, rightY, { width: 235 }); rightY += 26; }
-  doc.text(`Check-in: ${booking.stay.checkIn}`, 310, rightY); rightY += 13;
-  doc.text(`Check-out: ${booking.stay.checkOut}`, 310, rightY); rightY += 13;
+  const checkInSuffix = booking.hotel.checkInTime ? ` (After ${formatTime12Hour(booking.hotel.checkInTime)})` : '';
+  const checkOutSuffix = booking.hotel.checkOutTime ? ` (Before ${formatTime12Hour(booking.hotel.checkOutTime)})` : '';
+  doc.text(`Check-in: ${booking.stay.checkIn}${checkInSuffix}`, 310, rightY); rightY += 13;
+  doc.text(`Check-out: ${booking.stay.checkOut}${checkOutSuffix}`, 310, rightY); rightY += 13;
   const nightsLabel = `${booking.stay.nights} ${booking.stay.nights === 1 ? 'night' : 'nights'}`;
   const roomsLabel = `${booking.stay.rooms} ${booking.stay.rooms === 1 ? 'room' : 'rooms'}`;
   const adultsLabel = `${booking.stay.adults} ${booking.stay.adults === 1 ? 'adult' : 'adults'}`;

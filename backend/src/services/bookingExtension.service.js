@@ -13,6 +13,7 @@ import { AppError } from '../utils/AppError.js';
 import { createLogger } from '../utils/logger.js';
 import { auditService } from './audit.service.js';
 import { buildBookingDto } from './booking.service.js';
+import { commissionService } from './commission.service.js';
 
 const log = createLogger('booking-extension');
 
@@ -114,6 +115,7 @@ export const bookingExtensionService = {
         const components = priceComponents({
           baseMinor: Number(plan.base_price_minor),
           discountPercent: plan.discount_percent ?? 0,
+          taxPercent: plan.tax_percent ?? 0,
           currency: booking.currency,
         });
         subtotal = components.base * booking.rooms_count * extraNights.length;
@@ -243,6 +245,15 @@ export const bookingExtensionService = {
       }
 
       const payload = payment.provider_payload || {};
+      if (!payload.extension) {
+        throw AppError.badRequest('Payment order is not a stay extension order');
+      }
+      if (
+        Number(providerPayment.amount) !== Number(payment.amount_minor) ||
+        (providerPayment.currency && providerPayment.currency !== payment.currency)
+      ) {
+        throw AppError.badRequest('Payment amount or currency mismatch');
+      }
       const newCheckOut = payload.newCheckOut;
       if (!newCheckOut || newCheckOut <= booking.check_out) {
         throw AppError.conflict('Invalid extension target date in payment payload');
@@ -251,6 +262,21 @@ export const bookingExtensionService = {
       const extraNights = nightsBetween(booking.check_out, newCheckOut);
       const rooms = await bookingRepository.bookingRooms(booking.id, client);
       const room = rooms[0];
+      if (!room) {
+        throw AppError.conflict('Booking room details not found');
+      }
+
+      // Lock room type and re-verify inventory availability before reserving extra nights
+      await roomTypeRepository.lockById(room.room_type_id, client);
+      const nightly = await loadNightly(client, [room.room_type_id], extraNights);
+      const facts = extraNights.map((date) => nightly.get(`${room.room_type_id}|${date}`));
+      const availableRooms = Math.min(...facts.map((n) => n?.sellable ?? 0));
+      if (availableRooms < booking.rooms_count) {
+        throw AppError.conflict(
+          'Sorry, this room type is no longer available for the requested extension dates.',
+          { code: 'ROOM_NOT_AVAILABLE' },
+        );
+      }
 
       // 1. Insert inventory reservations for the extra nights
       for (const stayDate of extraNights) {
@@ -312,6 +338,12 @@ export const bookingExtensionService = {
           WHERE booking_id = $3`,
         [extraNights.length, payment.amount_minor, booking.id]
       );
+
+      // 6. Record incremental commission & hotel earning ledger entries for extension
+      await commissionService.recordForExtension(client, booking, extensionRecord, {
+        extraSubtotal,
+        extraDiscount,
+      });
 
       // 6. Audit log
       await auditService.record(client, {

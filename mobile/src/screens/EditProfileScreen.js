@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../components/ScreenContainer.js';
 import { AppInput } from '../components/AppInput.js';
@@ -12,6 +13,25 @@ import { radius, shadow, spacing, typography } from '../theme/spacing.js';
 
 const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d).{10,128}$/;
 const PHONE_RULE = /^\+?[0-9 ()-]{7,20}$/;
+const GENDER_OPTIONS = [
+  { value: 'MALE', label: 'Male' },
+  { value: 'FEMALE', label: 'Female' },
+  { value: 'OTHER', label: 'Other' },
+  { value: 'PREFER_NOT_TO_SAY', label: 'Prefer not to say' },
+];
+
+function formatDobIso(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function optionalFieldValue(raw, previous) {
+  const trimmed = typeof raw === 'string' ? raw.trim() : '';
+  if (trimmed) return trimmed;
+  return previous ? null : undefined;
+}
 
 export default function EditProfileScreen({ navigation }) {
   const { user, updateProfile, logout } = useAuth();
@@ -20,6 +40,14 @@ export default function EditProfileScreen({ navigation }) {
   const [firstName, setFirstName] = useState(user?.firstName ?? '');
   const [lastName, setLastName] = useState(user?.lastName ?? '');
   const [phone, setPhone] = useState(user?.phone ?? '');
+  const [dateOfBirth, setDateOfBirth] = useState(user?.dateOfBirth ? String(user.dateOfBirth).slice(0, 10) : '');
+  const [showDobPicker, setShowDobPicker] = useState(false);
+  const [gender, setGender] = useState(user?.gender ?? '');
+  const [address, setAddress] = useState(user?.address ?? '');
+  const [city, setCity] = useState(user?.city ?? '');
+  const [stateName, setStateName] = useState(user?.state ?? '');
+  const [postalCode, setPostalCode] = useState(user?.postalCode ?? '');
+  const [country, setCountry] = useState(user?.country ?? '');
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileSuccess, setProfileSuccess] = useState(null);
   const [profileError, setProfileError] = useState(null);
@@ -78,11 +106,27 @@ export default function EditProfileScreen({ navigation }) {
 
     setSavingProfile(true);
     try {
-      await updateProfile({
+      const payload = {
         firstName: trimmedFirst,
         lastName: trimmedLast,
         phone: trimmedPhone || undefined,
-      });
+      };
+      const nextDob = optionalFieldValue(dateOfBirth, user?.dateOfBirth);
+      if (nextDob !== undefined) payload.dateOfBirth = nextDob;
+      const nextGender = optionalFieldValue(gender, user?.gender);
+      if (nextGender !== undefined) payload.gender = nextGender;
+      const nextAddress = optionalFieldValue(address, user?.address);
+      if (nextAddress !== undefined) payload.address = nextAddress;
+      const nextCity = optionalFieldValue(city, user?.city);
+      if (nextCity !== undefined) payload.city = nextCity;
+      const nextState = optionalFieldValue(stateName, user?.state);
+      if (nextState !== undefined) payload.state = nextState;
+      const nextPostal = optionalFieldValue(postalCode, user?.postalCode);
+      if (nextPostal !== undefined) payload.postalCode = nextPostal;
+      const nextCountry = optionalFieldValue(country, user?.country);
+      if (nextCountry !== undefined) payload.country = nextCountry;
+
+      await updateProfile(payload);
       setProfileSuccess('Profile updated successfully.');
     } catch (err) {
       setProfileError(err.message || 'Could not update your profile.');
@@ -216,7 +260,7 @@ export default function EditProfileScreen({ navigation }) {
 
   return (
     <ScreenContainer edges={['bottom']}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           
           {/* ── 1. Personal Information Card ── */}
@@ -227,43 +271,158 @@ export default function EditProfileScreen({ navigation }) {
               </View>
               <View style={styles.headerTextWrap}>
                 <Text style={styles.cardTitle}>Personal Information</Text>
-                <Text style={styles.cardSubtitle}>Update your display name and contact phone number.</Text>
+                <Text style={styles.cardSubtitle}>Manage your name, personal details, and address.</Text>
               </View>
             </View>
 
-            <View style={styles.grid2}>
+            <View style={styles.subSection}>
+              <Text style={styles.subSectionTitle}>Basic info</Text>
+              <View style={styles.grid2}>
+                <AppInput
+                  label="First name"
+                  value={firstName}
+                  placeholder="First name"
+                  onChangeText={(v) => {
+                    setFirstName(v);
+                    if (profileError) setProfileError(null);
+                  }}
+                  containerStyle={styles.flex1}
+                />
+                <AppInput
+                  label="Last name"
+                  value={lastName}
+                  placeholder="Last name"
+                  onChangeText={(v) => {
+                    setLastName(v);
+                    if (profileError) setProfileError(null);
+                  }}
+                  containerStyle={styles.flex1}
+                />
+              </View>
+
               <AppInput
-                label="First name"
-                value={firstName}
-                placeholder="First name"
+                label="Phone number"
+                value={phone}
+                placeholder="+91 9876543210"
+                keyboardType="phone-pad"
                 onChangeText={(v) => {
-                  setFirstName(v);
+                  setPhone(v);
                   if (profileError) setProfileError(null);
                 }}
-                containerStyle={styles.flex1}
-              />
-              <AppInput
-                label="Last name"
-                value={lastName}
-                placeholder="Last name"
-                onChangeText={(v) => {
-                  setLastName(v);
-                  if (profileError) setProfileError(null);
-                }}
-                containerStyle={styles.flex1}
               />
             </View>
 
-            <AppInput
-              label="Phone number (optional)"
-              value={phone}
-              placeholder="+91 9876543210"
-              keyboardType="phone-pad"
-              onChangeText={(v) => {
-                setPhone(v);
-                if (profileError) setProfileError(null);
-              }}
-            />
+            <View style={[styles.subSection, styles.subSectionDivider]}>
+              <Text style={styles.subSectionTitle}>Personal details</Text>
+              <View style={styles.fieldBlock}>
+                <Text style={styles.fieldLabel}>Date of birth</Text>
+                <Pressable
+                  style={styles.dobButton}
+                  onPress={() => setShowDobPicker((v) => !v)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Select date of birth"
+                >
+                  <Ionicons name="calendar-outline" size={18} color={colors.brand600} />
+                  <Text style={dateOfBirth ? styles.dobText : styles.dobPlaceholder}>
+                    {dateOfBirth || 'Select date of birth'}
+                  </Text>
+                  {dateOfBirth ? (
+                    <Pressable
+                      onPress={(e) => {
+                        e?.stopPropagation?.();
+                        setDateOfBirth('');
+                      }}
+                      hitSlop={8}
+                      accessibilityLabel="Clear date of birth"
+                    >
+                      <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+                    </Pressable>
+                  ) : (
+                    <Ionicons name="chevron-down" size={16} color={colors.textMuted} />
+                  )}
+                </Pressable>
+                {showDobPicker && (
+                  <DateTimePicker
+                    value={dateOfBirth ? new Date(`${dateOfBirth}T00:00:00`) : new Date(1995, 0, 1)}
+                    mode="date"
+                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                    maximumDate={new Date()}
+                    onValueChange={(_, selectedDate) => {
+                      if (Platform.OS !== 'ios') setShowDobPicker(false);
+                      if (selectedDate) setDateOfBirth(formatDobIso(selectedDate));
+                    }}
+                    onDismiss={() => setShowDobPicker(false)}
+                  />
+                )}
+              </View>
+
+              <View style={styles.fieldBlock}>
+                <Text style={styles.fieldLabel}>Gender</Text>
+                <View style={styles.chipRow}>
+                  {GENDER_OPTIONS.map((opt) => {
+                    const active = gender === opt.value;
+                    return (
+                      <Pressable
+                        key={opt.value}
+                        style={[styles.chip, active && styles.chipActive]}
+                        onPress={() => setGender(active ? '' : opt.value)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                      >
+                        <Text style={[styles.chipText, active && styles.chipTextActive]}>{opt.label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            </View>
+
+            <View style={[styles.subSection, styles.subSectionDivider]}>
+              <Text style={styles.subSectionTitle}>Address</Text>
+              <AppInput
+                label="Street / Area"
+                value={address}
+                placeholder="House / Street / Area"
+                onChangeText={(v) => {
+                  setAddress(v);
+                  if (profileError) setProfileError(null);
+                }}
+              />
+
+              <View style={styles.grid2}>
+                <AppInput
+                  label="City"
+                  value={city}
+                  placeholder="Mumbai"
+                  onChangeText={setCity}
+                  containerStyle={styles.flex1}
+                />
+                <AppInput
+                  label="State"
+                  value={stateName}
+                  placeholder="Maharashtra"
+                  onChangeText={setStateName}
+                  containerStyle={styles.flex1}
+                />
+              </View>
+
+              <View style={styles.grid2}>
+                <AppInput
+                  label="PIN code"
+                  value={postalCode}
+                  placeholder="400001"
+                  onChangeText={setPostalCode}
+                  containerStyle={styles.flex1}
+                />
+                <AppInput
+                  label="Country"
+                  value={country}
+                  placeholder="India"
+                  onChangeText={setCountry}
+                  containerStyle={styles.flex1}
+                />
+              </View>
+            </View>
 
             {profileError && (
               <View style={styles.alertError}>
@@ -537,6 +696,75 @@ const styles = StyleSheet.create({
   },
   actionBtn: {
     marginTop: spacing.xs,
+  },
+  subSection: {
+    gap: spacing.md,
+  },
+  subSectionDivider: {
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSubtle,
+    paddingTop: spacing.md,
+  },
+  subSectionTitle: {
+    ...typography.tiny,
+    color: colors.textMuted,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  fieldBlock: {
+    gap: 6,
+  },
+  fieldLabel: {
+    ...typography.caption,
+    color: colors.textBody,
+    fontWeight: '600',
+  },
+  dobButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: 46,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surfacePage,
+    paddingHorizontal: spacing.md,
+  },
+  dobText: {
+    ...typography.body,
+    color: colors.textStrong,
+    flex: 1,
+  },
+  dobPlaceholder: {
+    ...typography.body,
+    color: colors.textMuted,
+    flex: 1,
+  },
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  chip: {
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surfacePage,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 7,
+  },
+  chipActive: {
+    borderColor: colors.brand600,
+    backgroundColor: colors.brand600,
+  },
+  chipText: {
+    ...typography.caption,
+    color: colors.textBody,
+    fontWeight: '600',
+  },
+  chipTextActive: {
+    color: colors.white,
   },
   btnRow: {
     flexDirection: 'row',

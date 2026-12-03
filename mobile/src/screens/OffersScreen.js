@@ -88,7 +88,7 @@ export default function OffersScreen({ navigation }) {
           <EmptyState
             icon="pricetag-outline"
             title="No active offers right now"
-            description="Check back soon for new promotions and seasonal discounts."
+            message="Check back soon for new promotions and seasonal discounts."
           />
         }
         renderItem={({ item, index }) => (

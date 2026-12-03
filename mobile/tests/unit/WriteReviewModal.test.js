@@ -1,4 +1,4 @@
-import { render, fireEvent, waitFor, cleanup } from '@testing-library/react-native';
+import { render, fireEvent, waitFor } from '@testing-library/react-native';
 import { Animated } from 'react-native';
 import { WriteReviewModal } from '../../src/components/WriteReviewModal.js';
 
@@ -25,10 +25,6 @@ describe('WriteReviewModal', () => {
   afterAll(() => {
     Animated.spring.mockRestore?.();
     Animated.timing.mockRestore?.();
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   beforeEach(() => {
@@ -69,10 +65,10 @@ describe('WriteReviewModal', () => {
     await waitFor(() => expect(getByText('Submit review')).toBeTruthy(), TIMEOUT);
 
     const bodyInput = getByPlaceholderText('Tell other travelers about your stay (at least 10 characters)');
-    fireEvent.changeText(bodyInput, 'Too short');
+    await fireEvent.changeText(bodyInput, 'Too short');
     await waitFor(() => expect(bodyInput.props.value).toBe('Too short'), TIMEOUT);
 
-    fireEvent.press(getByText('Submit review'));
+    await fireEvent.press(getByText('Submit review'));
     await waitFor(() => expect(getByText('Say a little more about your stay (at least 10 characters).')).toBeTruthy(), TIMEOUT);
     expect(reviewsApi.create).not.toHaveBeenCalled();
   });
@@ -97,11 +93,11 @@ describe('WriteReviewModal', () => {
     const titleInput = getByPlaceholderText('Summarise your stay in one line');
     const bodyInput = getByPlaceholderText('Tell other travelers about your stay (at least 10 characters)');
 
-    fireEvent.changeText(titleInput, 'Amazing weekend');
-    fireEvent.changeText(bodyInput, 'Fantastic stay, friendly staff and clean rooms.');
+    await fireEvent.changeText(titleInput, 'Amazing weekend');
+    await fireEvent.changeText(bodyInput, 'Fantastic stay, friendly staff and clean rooms.');
     await waitFor(() => expect(bodyInput.props.value).toBe('Fantastic stay, friendly staff and clean rooms.'), TIMEOUT);
 
-    fireEvent.press(getByText('Submit review'));
+    await fireEvent.press(getByText('Submit review'));
 
     await waitFor(
       () =>
@@ -139,17 +135,12 @@ describe('WriteReviewModal', () => {
       />
     );
 
-    try {
-      await waitFor(() => expect(getByText('Update review')).toBeTruthy(), { timeout: 3000 });
-    } catch (e) {
-      debug();
-      throw e;
-    }
+    await waitFor(() => expect(getByText('Update review')).toBeTruthy(), TIMEOUT);
     expect(getByText('Edit your review')).toBeTruthy();
     expect(getByDisplayValue('Initial review')).toBeTruthy();
     expect(getByDisplayValue('Good experience, but the breakfast could be improved.')).toBeTruthy();
 
-    fireEvent.press(getByText('Update review'));
+    await fireEvent.press(getByText('Update review'));
 
     await waitFor(
       () =>

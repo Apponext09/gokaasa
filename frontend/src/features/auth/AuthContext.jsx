@@ -88,12 +88,30 @@ export function AuthProvider({ children }) {
     return updated;
   }, []);
 
+  const uploadAvatar = useCallback(async (file) => {
+    const updated = await authApi.uploadAvatar(file);
+    setUser(updated);
+    return updated;
+  }, []);
+
+  const removeAvatar = useCallback(async () => {
+    const updated = await authApi.removeAvatar();
+    setUser(updated);
+    return updated;
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await authApi.logout();
     } finally {
       clearSession();
     }
+  }, [clearSession]);
+
+  const deleteAccount = useCallback(async (body) => {
+    const res = await authApi.deleteAccount(body);
+    clearSession();
+    return res;
   }, [clearSession]);
 
   const value = useMemo(
@@ -116,10 +134,13 @@ export function AuthProvider({ children }) {
       guestCheckout,
       verifyPartnerOtp,
       updateProfile,
+      uploadAvatar,
+      removeAvatar,
+      deleteAccount,
       logout,
     };
   },
-    [user, status, login, loginWithGoogle, register, guestCheckout, verifyPartnerOtp, updateProfile, logout],
+    [user, status, login, loginWithGoogle, register, guestCheckout, verifyPartnerOtp, updateProfile, uploadAvatar, removeAvatar, deleteAccount, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
