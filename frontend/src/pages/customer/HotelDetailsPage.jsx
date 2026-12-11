@@ -289,6 +289,7 @@ export function HotelDetailsPage() {
   // ---------------------------------------------------------------------------
 
   useEffect(() => {
+    if (authStatus === 'loading') return undefined;
     const controller = new AbortController();
 
     setHotelState('loading');
@@ -334,7 +335,7 @@ export function HotelDetailsPage() {
   );
 
   useEffect(() => {
-    if (!hasStay || hotelState !== 'ready') {
+    if (!hasStay) {
       setAvailability(null);
       setAvailabilityState('idle');
       return undefined;
@@ -458,49 +459,41 @@ export function HotelDetailsPage() {
   // Rooms
   // ---------------------------------------------------------------------------
 
-  const rooms = availability?.roomTypes ?? [];
-
-  const isHeldRoom = (room) => !room.available && (room.unavailableReason === 'HELD' || room.isHeld);
-
-  const bookable = rooms.filter(
-    (room) => room.available
-  );
-
-  const displayRooms = rooms.filter(
-    (room) => room.available || isHeldRoom(room)
-  );
-
-  const cheapestPerNight =
-    bookable.length > 0
-      ? Math.min(
-          ...bookable.flatMap((room) =>
-            room.ratePlans
-              .map((plan) =>
-                toNumberOrNull(
-                  plan.pricePerNight
-                )
-              )
-              .filter(
-                (price) => price !== null
-              )
+  const { bookable, displayRooms, cheapestPerNight, unavailable, featuredOption } = useMemo(() => {
+    const rooms = availability?.roomTypes ?? [];
+    const isHeldRoom = (room) => !room.available && (room.unavailableReason === 'HELD' || room.isHeld);
+    const nextBookable = rooms.filter((room) => room.available);
+    const nextDisplayRooms = rooms.filter((room) => room.available || isHeldRoom(room));
+    const nextCheapest =
+      nextBookable.length > 0
+        ? Math.min(
+            ...nextBookable.flatMap((room) =>
+              room.ratePlans
+                .map((plan) => toNumberOrNull(plan.pricePerNight))
+                .filter((price) => price !== null),
+            ),
           )
+        : null;
+    const nextUnavailable = rooms.filter((room) => !room.available && !isHeldRoom(room));
+    const nextFeatured =
+      nextBookable
+        .flatMap((room) =>
+          (room.ratePlans ?? []).map((plan) => ({
+            room,
+            plan,
+            price: toNumberOrNull(plan.pricePerNight),
+          })),
         )
-      : null;
-
-  const unavailable = rooms.filter(
-    (room) => !room.available && !isHeldRoom(room)
-  );
-
-  const featuredOption = bookable
-    .flatMap((room) =>
-      (room.ratePlans ?? []).map((plan) => ({
-        room,
-        plan,
-        price: toNumberOrNull(plan.pricePerNight),
-      }))
-    )
-    .filter((item) => item.price !== null)
-    .sort((a, b) => a.price - b.price)[0] ?? null;
+        .filter((item) => item.price !== null)
+        .sort((a, b) => a.price - b.price)[0] ?? null;
+    return {
+      bookable: nextBookable,
+      displayRooms: nextDisplayRooms,
+      cheapestPerNight: nextCheapest,
+      unavailable: nextUnavailable,
+      featuredOption: nextFeatured,
+    };
+  }, [availability?.roomTypes]);
 
   // ---------------------------------------------------------------------------
   // Select room

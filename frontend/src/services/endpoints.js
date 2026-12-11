@@ -268,18 +268,38 @@ export const availabilityApi = {
   search: (hotelId, params) => api.get(`/hotels/${hotelId}/availability`, { params }).then((r) => r.data),
 };
 
+const discoveryCache = new Map();
+function cachedGet(key, fetcher, ttlMs = 60_000) {
+  const entry = discoveryCache.get(key);
+  if (entry) {
+    if (entry.promise) return entry.promise;
+    if (Date.now() < entry.expiresAt) return Promise.resolve(entry.data);
+  }
+  const promise = fetcher()
+    .then((data) => {
+      discoveryCache.set(key, { data, expiresAt: Date.now() + ttlMs });
+      return data;
+    })
+    .catch((err) => {
+      discoveryCache.delete(key);
+      throw err;
+    });
+  discoveryCache.set(key, { promise });
+  return promise;
+}
+
 /** Customer discovery: search, destinations, hotel pages, availability and the wishlist. */
 export const discoveryApi = {
   search: (params, { signal } = {}) => api.get('/hotels/search', { params, signal }).then((r) => r.data),
   suggestDestinations: (q, { signal } = {}) => api.get('/destinations/search', { params: { q }, signal }).then((r) => r.data.items),
-  popularDestinations: (params) => api.get('/destinations/popular', { params }).then((r) => r.data.items),
-  popularAreas: (params) => api.get('/destinations/popular-areas', { params }).then((r) => r.data.items),
-  stayTypes: (params) => api.get('/destinations/stay-types', { params }).then((r) => r.data.items),
-  stats: () => api.get('/destinations/stats').then((r) => r.data),
+  popularDestinations: (params) => cachedGet(`pop:${JSON.stringify(params ?? {})}`, () => api.get('/destinations/popular', { params }).then((r) => r.data.items)),
+  popularAreas: (params) => cachedGet(`areas:${JSON.stringify(params ?? {})}`, () => api.get('/destinations/popular-areas', { params }).then((r) => r.data.items)),
+  stayTypes: (params) => cachedGet(`types:${JSON.stringify(params ?? {})}`, () => api.get('/destinations/stay-types', { params }).then((r) => r.data.items)),
+  stats: () => cachedGet('stats', () => api.get('/destinations/stats').then((r) => r.data)),
   featuredHotels: () => api.get('/hotels', { params: { limit: 6 } }).then((r) => r.data.items),
   nearbyHotels: (params, { signal } = {}) => api.get('/hotels/nearby', { params, signal }).then((r) => r.data),
   handpickedHotels: (params) => api.get('/hotels/handpicked', { params }).then((r) => r.data),
-  homepageBackgrounds: () => api.get('/homepage/background-images').then((r) => r.data.images),
+  homepageBackgrounds: () => cachedGet('home-bg', () => api.get('/homepage/background-images').then((r) => r.data.images)),
   subscribeNewsletter: (email) => api.post('/newsletter/subscribe', { email }).then((r) => r.data),
   hotel: (ref, { signal } = {}) => api.get(`/hotels/${encodeURIComponent(ref)}`, { signal }).then((r) => r.data.hotel),
   availability: (ref, params, { signal } = {}) => api.get(`/hotels/${encodeURIComponent(ref)}/availability`, { params, signal }).then((r) => r.data),
@@ -290,7 +310,7 @@ export const discoveryApi = {
 
 /** Public offer/coupon discovery -- no auth required, nothing customer-specific. */
 export const offerApi = {
-  list: () => api.get('/offers').then((r) => r.data.items),
+  list: () => cachedGet('offers', () => api.get('/offers').then((r) => r.data.items)),
 };
 
 /** Mode B: the AI natural-language assistant. Public -- no auth needed, same as search itself. */

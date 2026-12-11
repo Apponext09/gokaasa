@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../components/ScreenContainer.js';
 import { FadeSlideIn } from '../components/FadeSlideIn.js';
@@ -154,10 +154,10 @@ export default function SearchScreen({ route, navigation }) {
       if (destination?.destination !== nextSlug || destination?.area !== nextArea) {
         const nextDest = nextSlug
           ? {
-              destination: nextSlug,
-              area: nextArea,
-              label: route.params.label ?? nextSlug,
-            }
+            destination: nextSlug,
+            area: nextArea,
+            label: route.params.label ?? nextSlug,
+          }
           : null;
         setDestination(nextDest);
         setDestinationText(nextDest?.label ?? '');
@@ -351,14 +351,18 @@ export default function SearchScreen({ route, navigation }) {
           style={styles.flex1}
           data={result.items}
           keyExtractor={(h) => String(h.id)}
+          initialNumToRender={6}
+          maxToRenderPerBatch={6}
+          windowSize={5}
+          removeClippedSubviews={Platform.OS === 'android'}
           contentContainerStyle={styles.list}
           ListHeaderComponent={
             <Text style={styles.resultCount}>
               {result.total} stay{result.total === 1 ? '' : 's'} found{nights > 0 ? ` · ${nights} night${nights === 1 ? '' : 's'}` : ''}
             </Text>
           }
-          renderItem={({ item, index }) => (
-            <FadeSlideIn delay={Math.min(index, 4) * 50}>
+          renderItem={({ item, index }) => {
+            const card = (
               <HotelCard
                 hotel={item}
                 compact
@@ -366,8 +370,9 @@ export default function SearchScreen({ route, navigation }) {
                 onQuickReserve={() => handleQuickReserve(item)}
                 isQuickReserving={reservingHotelId === item.id}
               />
-            </FadeSlideIn>
-          )}
+            );
+            return index < 4 ? <FadeSlideIn delay={index * 50}>{card}</FadeSlideIn> : card;
+          }}
           onEndReachedThreshold={0.4}
           onEndReached={() => {
             if (hasMore && result.status !== 'loading') runSearch(result.page + 1);

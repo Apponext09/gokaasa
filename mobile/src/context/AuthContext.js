@@ -33,7 +33,13 @@ export function AuthProvider({ children }) {
     let cancelled = false;
     (async () => {
       const cached = await loadStoredSession();
-      if (cached.user && !cancelled) setUser(cached.user);
+      if (cancelled) return;
+      if (cached.token && cached.user) {
+        setUser(cached.user);
+        setStatus('authenticated');
+      } else {
+        setStatus('guest');
+      }
       try {
         const session = await refreshAccessToken();
         if (!cancelled) {
@@ -42,7 +48,7 @@ export function AuthProvider({ children }) {
           setStatus('authenticated');
         }
       } catch {
-        if (!cancelled) {
+        if (!cancelled && cached.token) {
           await signOutLocally();
         }
       }

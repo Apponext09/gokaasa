@@ -876,6 +876,21 @@ function Footer() {
               </a>
             </div>
 
+            {/* Dun & Bradstreet D-U-N-S Registered Seal */}
+            <div className="pt-1">
+              <iframe
+                id="Iframe1"
+                title="Dun & Bradstreet D-U-N-S Registered Seal"
+                src="https://dunsregistered.dnb.com/SealAuthentication.aspx?Cid=1"
+                width="114"
+                height="97"
+                frameBorder="0"
+                scrolling="no"
+                loading="lazy"
+                style={{ border: 0, overflow: 'hidden', background: 'transparent' }}
+              />
+            </div>
+
             {/* Social */}
 
             <div className="customer-footer-social pt-2">

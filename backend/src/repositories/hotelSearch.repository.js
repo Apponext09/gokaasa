@@ -32,7 +32,7 @@ export const hotelSearchRepository = {
                  FROM hotel_images i WHERE i.hotel_id = h.id AND i.deleted_at IS NULL
                 ORDER BY i.is_cover DESC, i.sort_order ASC, i.id ASC LIMIT 1) AS cover,
               ARRAY(SELECT a.name FROM hotel_amenities ha JOIN amenities a ON a.id = ha.amenity_id
-                     WHERE ha.hotel_id = h.id ORDER BY a.category, a.name) AS top_amenities
+                     WHERE ha.hotel_id = h.id ORDER BY a.category, a.name LIMIT 6) AS top_amenities
          FROM hotels h
         WHERE h.status = 'PUBLISHED' AND h.deleted_at IS NULL AND h.id <> $1 AND lower(h.city) = lower($2)
         ORDER BY h.guest_rating DESC NULLS LAST, h.star_rating DESC NULLS LAST, h.id
@@ -103,7 +103,7 @@ export const hotelSearchRepository = {
                  FROM hotel_images i WHERE i.hotel_id = h.id AND i.deleted_at IS NULL
                 ORDER BY i.is_cover DESC, i.sort_order ASC, i.id ASC LIMIT 1) AS cover,
               ARRAY(SELECT a.name FROM hotel_amenities ha JOIN amenities a ON a.id = ha.amenity_id
-                     WHERE ha.hotel_id = h.id ORDER BY a.category, a.name) AS top_amenities,
+                     WHERE ha.hotel_id = h.id ORDER BY a.category, a.name LIMIT 6) AS top_amenities,
               (SELECT json_build_object('average', ROUND(AVG(r.rating)::numeric, 1), 'count', COUNT(*))
                  FROM reviews r WHERE r.hotel_id = h.id AND r.status = 'APPROVED') AS internal_rating,
               ($4::bigint IS NOT NULL AND EXISTS (SELECT 1 FROM wishlists ws WHERE ws.user_id = $4::bigint AND ws.hotel_id = h.id)) AS wishlisted,
@@ -160,18 +160,21 @@ export const hotelSearchRepository = {
                 rt.cancellation_policy_id, n.d AS stay_date,
                 COALESCE((SELECT SUM(b.quantity) FROM availability_blocks b
                            WHERE b.room_type_id = rt.id AND b.is_active AND n.d >= b.start_date AND n.d < b.end_date), 0)::int AS blocked,
-                COALESCE((SELECT SUM(r.quantity) FROM inventory_reservations r
-                           WHERE r.room_type_id = rt.id AND r.stay_date = n.d
-                             AND r.status = 'CONFIRMED'), 0)::int AS confirmed,
-                COALESCE((SELECT SUM(r.quantity) FROM inventory_reservations r
-                           WHERE r.room_type_id = rt.id AND r.stay_date = n.d
-                             AND r.status = 'HELD' AND r.expires_at > now()), 0)::int AS held,
-                (SELECT MIN(r.expires_at) FROM inventory_reservations r
-                  WHERE r.room_type_id = rt.id AND r.stay_date = n.d
-                    AND r.status = 'HELD' AND r.expires_at > now()) AS next_hold_expires_at
+                COALESCE(res.confirmed, 0)::int AS confirmed,
+                COALESCE(res.held, 0)::int AS held,
+                res.next_hold_expires_at
            FROM room_types rt
            JOIN candidate c ON c.id = rt.hotel_id
            CROSS JOIN UNNEST($7::date[]) AS n(d)
+           LEFT JOIN LATERAL (
+             SELECT
+               COALESCE(SUM(r.quantity) FILTER (WHERE r.status = 'CONFIRMED'), 0)::int AS confirmed,
+               COALESCE(SUM(r.quantity) FILTER (WHERE r.status = 'HELD' AND r.expires_at > now()), 0)::int AS held,
+               MIN(r.expires_at) FILTER (WHERE r.status = 'HELD' AND r.expires_at > now()) AS next_hold_expires_at
+             FROM inventory_reservations r
+             WHERE r.room_type_id = rt.id AND r.stay_date = n.d
+               AND (r.status = 'CONFIRMED' OR (r.status = 'HELD' AND r.expires_at > now()))
+           ) res ON TRUE
           WHERE rt.status = 'ACTIVE' AND rt.deleted_at IS NULL
        ),
        room_fit AS (

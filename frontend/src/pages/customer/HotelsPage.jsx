@@ -91,6 +91,7 @@ export function HotelsPage() {
   ].join("|");
 
   useEffect(() => {
+    if (authStatus === 'loading') return undefined;
     const ctrl = new AbortController();
     setStatus("loading");
     setError(null);

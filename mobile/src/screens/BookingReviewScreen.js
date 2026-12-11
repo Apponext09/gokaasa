@@ -90,10 +90,15 @@ export default function BookingReviewScreen({ route, navigation }) {
       return;
     }
     try {
-      const data = await bookingsApi.hold(targetId);
+      const [holdRes, couponsRes] = await Promise.allSettled([
+        bookingsApi.hold(targetId),
+        bookingsApi.holdCoupons(targetId),
+      ]);
+      if (holdRes.status !== 'fulfilled') throw holdRes.reason;
+      const data = holdRes.value;
       setHoldState({ status: 'ready', hold: data, error: null });
       if (!data.quote?.coupon) {
-        loadAvailableCoupons(targetId);
+        setAvailableOffers(couponsRes.status === 'fulfilled' && Array.isArray(couponsRes.value) ? couponsRes.value : []);
       } else {
         setAvailableOffers([]);
       }

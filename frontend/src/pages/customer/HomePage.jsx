@@ -254,14 +254,14 @@ function HomeHotelListing({ search = null, onSearch = null, geolocation, authSta
   const [retryKey, setRetryKey] = useState(0);
 
   const today = todayIso();
-  const listingState = {
+  const listingState = useMemo(() => ({
     checkIn: search?.checkIn ?? addDays(today, 1),
     checkOut: search?.checkOut ?? addDays(today, 2),
     occupancy: search?.occupancy ?? [{ adults: 2, childAges: [] }],
     coupon: search?.coupon ?? null,
     filters,
     sort,
-  };
+  }), [search?.checkIn, search?.checkOut, search?.occupancy, search?.coupon, today, filters, sort]);
   const searchKey = JSON.stringify({
     destination: search?.destination ?? null,
     area: search?.area ?? null,
@@ -280,6 +280,7 @@ function HomeHotelListing({ search = null, onSearch = null, geolocation, authSta
   }, [searchKey]);
 
   useEffect(() => {
+    if (authStatus === 'loading') return undefined;
     const controller = new AbortController();
     setStatus('loading');
     setListingError(null);

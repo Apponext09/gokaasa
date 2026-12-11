@@ -37,12 +37,14 @@ export function WishlistProvider({ children }) {
   const isWishlisted = useCallback((hotelId) => ids.has(hotelId), [ids]);
 
   const inFlightRef = useRef(new Set());
+  const idsRef = useRef(ids);
+  idsRef.current = ids;
 
   const toggle = useCallback(
     async (hotelId) => {
       if (inFlightRef.current.has(hotelId)) return { ok: false };
       inFlightRef.current.add(hotelId);
-      const was = ids.has(hotelId);
+      const was = idsRef.current.has(hotelId);
       // Optimistic, but reconciled with a real refresh right after -- the heart icon never lies for long.
       setIds((prev) => {
         const next = new Set(prev);
@@ -67,7 +69,7 @@ export function WishlistProvider({ children }) {
         inFlightRef.current.delete(hotelId);
       }
     },
-    [ids, refresh],
+    [refresh],
   );
 
   const value = useMemo(() => ({ items, status, isWishlisted, toggle, refresh }), [items, status, isWishlisted, toggle, refresh]);

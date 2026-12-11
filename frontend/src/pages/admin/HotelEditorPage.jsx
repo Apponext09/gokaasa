@@ -36,10 +36,10 @@ function NewHotelPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <BackLink to="/admin/hotels">All hotels</BackLink>
       <PageHeader title="New hotel" description="Create a draft by hand. Drafts stay private until you publish them." />
-      <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-6">
+      <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-4">
         <Card>
           <CardHeader>
             <CardTitle>Hotel details</CardTitle>

@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { memo, useRef } from 'react';
 import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
@@ -39,7 +39,7 @@ function normalizeAmenities(amenities = [], max = 3) {
  * (backend/src/controllers/search.controller.js) -- nothing here is estimated or invented, matching the
  * website's own HotelCard.jsx field-for-field.
  */
-export function HotelCard({ hotel, onPress, onQuickReserve, isQuickReserving, compact = false, variant }) {
+export const HotelCard = memo(function HotelCard({ hotel, onPress, onQuickReserve, isQuickReserving, compact = false, variant }) {
   const { isAuthenticated } = useAuth();
   const { isWishlisted, toggle } = useWishlist();
   const scale = useRef(new Animated.Value(1)).current;
@@ -66,13 +66,20 @@ export function HotelCard({ hotel, onPress, onQuickReserve, isQuickReserving, co
     <Animated.View style={{ transform: [{ scale }] }}>
       <Pressable onPress={onPress} onPressIn={() => animateTo(0.98)} onPressOut={() => animateTo(1)} style={[styles.card, compact && styles.cardCompact, shadow.card]}>
         <View style={[styles.imageWrap, compact && styles.imageWrapCompact]}>
-          <Image
-            source={resolveImageUrl(hotel.image?.url) ? { uri: resolveImageUrl(hotel.image?.url) } : undefined}
-            style={styles.image}
-            contentFit="cover"
-            transition={150}
-            placeholder={{ color: colors.surfaceMuted }}
-          />
+          {(() => {
+            const imageUri = resolveImageUrl(hotel.image?.url);
+            return (
+              <Image
+                source={imageUri ? { uri: imageUri } : undefined}
+                recyclingKey={String(hotel.id)}
+                cachePolicy="memory-disk"
+                style={styles.image}
+                contentFit="cover"
+                transition={150}
+                placeholder={{ color: colors.surfaceMuted }}
+              />
+            );
+          })()}
           {(discountPercent > 0 || simplePrice?.discountPercent > 0) && (
             <View style={styles.discountBadge}>
               <StatusBadge label={`${discountPercent || simplePrice.discountPercent}% OFF`} tone="premium" />
@@ -313,7 +320,7 @@ export function HotelCard({ hotel, onPress, onQuickReserve, isQuickReserving, co
       </Pressable>
     </Animated.View>
   );
-}
+});
 
 export function HotelCardSkeleton({ compact = false }) {
   return (

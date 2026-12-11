@@ -90,9 +90,11 @@ export const availabilityService = {
     };
     if (roomIds.length === 0) return { ...base, roomTypes: [] };
 
-    const [nightly, planRows] = await Promise.all([
+    const [nightly, planRows, amenitiesByRoom, imagesByRoom] = await Promise.all([
       loadNightly(pool, roomIds, nights),
       ratePlanRepository.sellablePlansForRoomTypes(roomIds, checkIn, checkOut),
+      roomTypeRepository.listAmenitiesForRoomTypes(roomIds),
+      roomTypeRepository.listImagesForRoomTypes(roomIds),
     ]);
 
     const plansForRoom = new Map();
@@ -103,10 +105,8 @@ export const availabilityService = {
 
     const roomTypes = [];
     for (const room of rooms_) {
-      const [amenities, images] = await Promise.all([
-        roomTypeRepository.listAmenities(room.id),
-        roomTypeRepository.listImages(room.id),
-      ]);
+      const amenities = amenitiesByRoom.get(room.id) ?? [];
+      const images = imagesByRoom.get(room.id) ?? [];
       const nightFacts = nights.map((date) => nightly.get(`${room.id}|${date}`));
       // Every room must fit the room type on its own. Rooms are sold as the same type.
       const fits = occupancy.every((guests) =>

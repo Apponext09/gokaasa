@@ -22,6 +22,7 @@ export const hotelController = {
 
   async listAmenities(_req, res) {
     const { rows } = await pool.query(`SELECT code, name, category FROM amenities WHERE is_active = TRUE ORDER BY sort_order, category, name`);
+    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=60');
     return res.json({ amenities: rows });
   },
 

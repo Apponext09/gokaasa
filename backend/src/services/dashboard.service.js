@@ -22,8 +22,10 @@ export const dashboardService = {
 
     const bookingParams = [];
     const bookingFilter = hotelIdFilter('hotel_id', hotelIds, bookingParams);
+    const pendingParams = [];
+    const pendingFilter = hotelIdFilter('h.id', hotelIds, pendingParams);
 
-    const [hotelCounts, onboarding, roomCount, customerCount, bookingStats] = await Promise.all([
+    const [hotelCounts, onboarding, roomCount, customerCount, bookingStats, pendingVerification] = await Promise.all([
       hotelRepository.countByStatus(pool, managerUserId),
       hotelImportRepository.onboardingMetrics({ createdBy: managerUserId }),
       hotelIds == null
@@ -52,18 +54,16 @@ export const dashboardService = {
           bookingParams,
         )
         .then((r) => r.rows[0]),
+      pool
+        .query(
+          `SELECT COUNT(*)::int AS count FROM hotels h
+            WHERE h.external_provider IS NOT NULL AND h.deleted_at IS NULL AND h.status IN ('DRAFT', 'PENDING_REVIEW') ${pendingFilter}`,
+          pendingParams,
+        )
+        .then((r) => r.rows[0].count),
     ]);
 
     const hotelTotal = Object.values(hotelCounts).reduce((sum, count) => sum + count, 0);
-    const pendingParams = [];
-    const pendingFilter = hotelIdFilter('h.id', hotelIds, pendingParams);
-    const pendingVerification = await pool
-      .query(
-        `SELECT COUNT(*)::int AS count FROM hotels h
-          WHERE h.external_provider IS NOT NULL AND h.deleted_at IS NULL AND h.status IN ('DRAFT', 'PENDING_REVIEW') ${pendingFilter}`,
-        pendingParams,
-      )
-      .then((r) => r.rows[0].count);
 
     return {
       hotels: {
@@ -250,35 +250,33 @@ export const dashboardService = {
 
     const reviewParams = [];
     const reviewFilter = hotelIdFilter('hotel_id', hotelArray, reviewParams);
-    const pendingReviews = await pool
-      .query(`SELECT COUNT(*)::int AS n FROM reviews WHERE status = 'PENDING' ${reviewFilter}`, reviewParams)
-      .then((r) => r.rows[0].n);
-
     const refundParams = [];
     const refundFilter = hotelIdFilter('b.hotel_id', hotelArray, refundParams);
-    const pendingRefunds = await pool
-      .query(
-        `SELECT COUNT(*)::int AS n FROM refunds r JOIN bookings b ON b.id = r.booking_id
-          WHERE r.status IN ('PENDING', 'PROCESSING') ${refundFilter}`,
-        refundParams,
-      )
-      .then((r) => r.rows[0].n);
-
     const hotelParams = [];
     const hotelFilter = hotelIdFilter('h.id', hotelArray, hotelParams);
-    const hotelsPendingApproval = await pool
-      .query(`SELECT COUNT(*)::int AS n FROM hotels h WHERE h.deleted_at IS NULL AND h.status = 'PENDING_REVIEW' ${hotelFilter}`, hotelParams)
-      .then((r) => r.rows[0].n);
-
     const blockParams = [];
     const blockFilter = hotelIdFilter('rt.hotel_id', hotelArray, blockParams);
-    const blocksEndingToday = await pool
-      .query(
-        `SELECT COUNT(*)::int AS n FROM availability_blocks ab JOIN room_types rt ON rt.id = ab.room_type_id
-          WHERE ab.is_active AND ab.end_date = CURRENT_DATE ${blockFilter}`,
-        blockParams,
-      )
-      .then((r) => r.rows[0].n);
+
+    const [pendingReviews, pendingRefunds, hotelsPendingApproval, blocksEndingToday] = await Promise.all([
+      pool.query(`SELECT COUNT(*)::int AS n FROM reviews WHERE status = 'PENDING' ${reviewFilter}`, reviewParams).then((r) => r.rows[0].n),
+      pool
+        .query(
+          `SELECT COUNT(*)::int AS n FROM refunds r JOIN bookings b ON b.id = r.booking_id
+            WHERE r.status IN ('PENDING', 'PROCESSING') ${refundFilter}`,
+          refundParams,
+        )
+        .then((r) => r.rows[0].n),
+      pool
+        .query(`SELECT COUNT(*)::int AS n FROM hotels h WHERE h.deleted_at IS NULL AND h.status = 'PENDING_REVIEW' ${hotelFilter}`, hotelParams)
+        .then((r) => r.rows[0].n),
+      pool
+        .query(
+          `SELECT COUNT(*)::int AS n FROM availability_blocks ab JOIN room_types rt ON rt.id = ab.room_type_id
+            WHERE ab.is_active AND ab.end_date = CURRENT_DATE ${blockFilter}`,
+          blockParams,
+        )
+        .then((r) => r.rows[0].n),
+    ]);
 
     const alerts = [];
     if (pendingReviews > 0) alerts.push({ type: 'reviews_pending', count: pendingReviews, message: `${pendingReviews} review${pendingReviews === 1 ? '' : 's'} awaiting moderation`, href: '/admin/reviews?status=PENDING' });

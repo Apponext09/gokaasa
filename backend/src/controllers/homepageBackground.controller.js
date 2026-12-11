@@ -4,6 +4,7 @@ const actorOf = (req) => ({ id: req.user.id, roles: req.user.roles, ip: req.ip }
 
 export const homepageBackgroundController = {
   async list(_req, res) {
+    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=60');
     return res.json({ images: await homepageBackgroundService.list() });
   },
   async replace(req, res) {

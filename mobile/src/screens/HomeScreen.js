@@ -148,7 +148,7 @@ export default function HomeScreen({ navigation }) {
       .then((items) => setDestinations({ status: 'ready', items }))
       .catch(() => setDestinations({ status: 'error', items: [] }));
     const handpickedPromise = hotelsApi
-      .handpickedHotels({ limit: 100 })
+      .handpickedHotels({ limit: 15 })
       .then((res) => setHandpicked({ status: 'ready', items: res.items ?? [], total: res.pagination?.total ?? res.total ?? (res.items?.length ?? 0) }))
       .catch(() => setHandpicked({ status: 'error', items: [], total: 0 }));
     await Promise.all([destPromise, handpickedPromise, loadUnreadCount()]);

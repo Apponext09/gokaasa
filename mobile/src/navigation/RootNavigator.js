@@ -3,18 +3,6 @@ import * as Notifications from 'expo-notifications';
 import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { MainTabNavigator } from './MainTabNavigator.js';
-import { AuthNavigator } from './AuthNavigator.js';
-import HotelDetailsScreen from '../screens/HotelDetailsScreen.js';
-import RoomSelectionScreen from '../screens/RoomSelectionScreen.js';
-import BookingScreen from '../screens/BookingScreen.js';
-import BookingReviewScreen from '../screens/BookingReviewScreen.js';
-import PaymentScreen from '../screens/PaymentScreen.js';
-import BookingConfirmationScreen from '../screens/BookingConfirmationScreen.js';
-import BookingDetailsScreen from '../screens/BookingDetailsScreen.js';
-import EditProfileScreen from '../screens/EditProfileScreen.js';
-import NotificationsScreen from '../screens/NotificationsScreen.js';
-import OffersScreen from '../screens/OffersScreen.js';
-import AssistantScreen from '../screens/AssistantScreen.js';
 import { AssistantLauncher, shouldShowAssistantLauncher } from '../components/assistant/AssistantLauncher.js';
 import { configureForegroundNotifications } from '../utils/pushNotifications.js';
 import { useAuth } from '../context/AuthContext.js';
@@ -71,18 +59,18 @@ export function RootNavigator() {
     <NavigationContainer ref={navigationRef} onReady={syncRouteName} onStateChange={syncRouteName}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="Main" component={MainTabNavigator} />
-        <Stack.Screen name="Auth" component={AuthNavigator} />
-        <Stack.Screen name="HotelDetails" component={HotelDetailsScreen} options={{ ...headerOptions, headerShown: true, title: '' }} />
-        <Stack.Screen name="RoomSelection" component={RoomSelectionScreen} options={{ ...headerOptions, headerShown: true, title: 'Select a room' }} />
-        <Stack.Screen name="Booking" component={BookingScreen} options={{ ...headerOptions, headerShown: true, title: 'Guest details' }} />
-        <Stack.Screen name="BookingReview" component={BookingReviewScreen} options={{ ...headerOptions, headerShown: true, title: 'Review booking' }} />
-        <Stack.Screen name="Payment" component={PaymentScreen} options={{ ...headerOptions, headerShown: true, title: 'Payment' }} />
-        <Stack.Screen name="BookingConfirmation" component={BookingConfirmationScreen} options={{ headerShown: false, gestureEnabled: false }} />
-        <Stack.Screen name="BookingDetails" component={BookingDetailsScreen} options={{ ...headerOptions, headerShown: true, title: 'Trip details' }} />
-        <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ ...headerOptions, headerShown: true, title: 'Edit profile' }} />
-        <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ ...headerOptions, headerShown: true, title: 'Notifications' }} />
-        <Stack.Screen name="Offers" component={OffersScreen} options={{ ...headerOptions, headerShown: true, title: 'Offers for you' }} />
-        <Stack.Screen name="Assistant" component={AssistantScreen} options={{ headerShown: false, presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="Auth" getComponent={() => require('./AuthNavigator.js').AuthNavigator} />
+        <Stack.Screen name="HotelDetails" getComponent={() => require('../screens/HotelDetailsScreen.js').default} options={{ ...headerOptions, headerShown: true, title: '' }} />
+        <Stack.Screen name="RoomSelection" getComponent={() => require('../screens/RoomSelectionScreen.js').default} options={{ ...headerOptions, headerShown: true, title: 'Select a room' }} />
+        <Stack.Screen name="Booking" getComponent={() => require('../screens/BookingScreen.js').default} options={{ ...headerOptions, headerShown: true, title: 'Guest details' }} />
+        <Stack.Screen name="BookingReview" getComponent={() => require('../screens/BookingReviewScreen.js').default} options={{ ...headerOptions, headerShown: true, title: 'Review booking' }} />
+        <Stack.Screen name="Payment" getComponent={() => require('../screens/PaymentScreen.js').default} options={{ ...headerOptions, headerShown: true, title: 'Payment' }} />
+        <Stack.Screen name="BookingConfirmation" getComponent={() => require('../screens/BookingConfirmationScreen.js').default} options={{ headerShown: false, gestureEnabled: false }} />
+        <Stack.Screen name="BookingDetails" getComponent={() => require('../screens/BookingDetailsScreen.js').default} options={{ ...headerOptions, headerShown: true, title: 'Trip details' }} />
+        <Stack.Screen name="EditProfile" getComponent={() => require('../screens/EditProfileScreen.js').default} options={{ ...headerOptions, headerShown: true, title: 'Edit profile' }} />
+        <Stack.Screen name="Notifications" getComponent={() => require('../screens/NotificationsScreen.js').default} options={{ ...headerOptions, headerShown: true, title: 'Notifications' }} />
+        <Stack.Screen name="Offers" getComponent={() => require('../screens/OffersScreen.js').default} options={{ ...headerOptions, headerShown: true, title: 'Offers for you' }} />
+        <Stack.Screen name="Assistant" getComponent={() => require('../screens/AssistantScreen.js').default} options={{ headerShown: false, presentation: 'modal', animation: 'slide_from_bottom' }} />
       </Stack.Navigator>
       {shouldShowAssistantLauncher(routeName) && <AssistantLauncher routeName={routeName} onPress={() => navigationRef.navigate('Assistant')} />}
     </NavigationContainer>

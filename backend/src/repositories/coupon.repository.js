@@ -67,6 +67,18 @@ export const couponRepository = {
     return rows.map((row) => row.city);
   },
 
+  async activeUsageCountsForUser(couponIds, userId, client = pool) {
+    if (!couponIds?.length) return new Map();
+    const { rows } = await client.query(
+      `SELECT coupon_id, COUNT(*)::int AS count
+         FROM coupon_usages
+        WHERE coupon_id = ANY($1::bigint[]) AND user_id = $2 AND status IN ('PENDING', 'CONFIRMED')
+        GROUP BY coupon_id`,
+      [couponIds, userId],
+    );
+    return new Map(rows.map((r) => [r.coupon_id, r.count]));
+  },
+
   async setRestrictions(client, couponId, { hotelIds = [], cities = [] }) {
     await client.query(`DELETE FROM coupon_hotels WHERE coupon_id = $1`, [couponId]);
     await client.query(`DELETE FROM coupon_destinations WHERE coupon_id = $1`, [couponId]);

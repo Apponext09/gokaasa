@@ -304,11 +304,37 @@ export const couponService = {
 
     const candidates = await couponRepository.listActive();
     const preCouponTotal = Number(hold.subtotal_minor) - Number(hold.discount_minor) + Number(hold.taxes_minor) + Number(hold.fees_minor);
+    const filtered = candidates.filter((c) => c.id !== hold.coupon_id);
+    if (filtered.length === 0) return [];
 
+    const candidateIds = filtered.map((c) => c.id);
+    const [{ hotelsByCoupon, citiesByCoupon }, usageCounts, isPriorCustomer] = await Promise.all([
+      couponRepository.restrictionsFor(candidateIds),
+      couponRepository.activeUsageCountsForUser(candidateIds, userId),
+      couponRepository.hasPriorConfirmedBooking(userId),
+    ]);
+
+    const now = new Date();
+    const hotelCity = hold.quote_snapshot?.hotel?.city ?? null;
     const applicable = [];
-    for (const coupon of candidates) {
-      if (coupon.id === hold.coupon_id) continue; // already applied -- not "available to apply"
-      const errors = await resolveEligibility(pool, coupon, hold, userId, { preCouponTotal });
+    for (const coupon of filtered) {
+      const hotelIds = (hotelsByCoupon.get(coupon.id) ?? []).map((h) => h.id);
+      const cities = citiesByCoupon.get(coupon.id) ?? [];
+      const hotelAllowed = hotelIds.length === 0 || hotelIds.includes(Number(hold.hotel_id));
+      const destinationAllowed = cities.length === 0 || (hotelCity != null && cities.some((c) => c.toLowerCase() === hotelCity.toLowerCase()));
+      const usageCount = usageCounts.get(coupon.id) ?? 0;
+      const errors = eligibilityErrors(coupon, {
+        now,
+        totalMinor: preCouponTotal,
+        nights: hold.nights,
+        checkIn: hold.check_in,
+        checkOut: hold.check_out,
+        isNewCustomer: !isPriorCustomer,
+        hotelAllowed,
+        destinationAllowed,
+        usageLimitReached: coupon.usage_limit != null && coupon.used_count >= coupon.usage_limit,
+        perUserLimitReached: coupon.per_user_limit != null && usageCount >= coupon.per_user_limit,
+      });
       if (errors.length === 0) {
         applicable.push({
           code: coupon.code,

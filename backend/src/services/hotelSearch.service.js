@@ -14,6 +14,18 @@ import { toPage } from './presenters.js';
 import { AppError } from '../utils/AppError.js';
 import { catalogService } from './catalog.service.js';
 
+const PLACES_CACHE_TTL_MS = 60_000;
+let placesCache = { data: null, expiresAt: 0 };
+
+async function getCachedPublishedPlaces() {
+  if (placesCache.data && Date.now() < placesCache.expiresAt) {
+    return placesCache.data;
+  }
+  const data = await destinationRepository.publishedPlaces();
+  placesCache = { data, expiresAt: Date.now() + PLACES_CACHE_TTL_MS };
+  return data;
+}
+
 /**
  * Every active, in-date coupon with its hotel/city restrictions attached, fetched once per request (not
  * once per hotel) -- the same batched pattern couponRepository.restrictionsFor already uses for the
@@ -206,7 +218,7 @@ export const hotelSearchService = {
     const nights = nightsBetween(checkIn, checkOut);
     // Destination and area used to trigger two identical published-place queries. Resolve both from one
     // snapshot, and fetch card offers alongside the availability query instead of adding them afterwards.
-    const places = query.destination || query.area ? await destinationRepository.publishedPlaces() : [];
+    const places = query.destination || query.area ? await getCachedPublishedPlaces() : [];
     const cities = resolveNames(places, query.destination, 'city');
     const areas = resolveNames(places, query.area, 'area');
     const [rows, offers] = await Promise.all([

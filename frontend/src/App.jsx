@@ -1,13 +1,13 @@
 import { Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { CustomerLayout } from '@/layouts/CustomerLayout.jsx';
-import { AdminLayout } from '@/layouts/AdminLayout.jsx';
-import { RequireAuth } from '@/components/shared/index.jsx';
+import { RequireAuth, FullPageSpinner } from '@/components/shared/index.jsx';
 import { Button } from '@/components/ui/button.jsx';
 import { PresenceTracker } from '@/features/presence/PresenceTracker.jsx';
 import { ScrollToTop } from '@/components/shared/ScrollToTop.jsx';
-import { lazy } from 'react';
+import { lazy, Suspense } from 'react';
 
 const lazyNamed = (loader, name) => lazy(() => loader().then((module) => ({ default: module[name] })));
+const AdminLayout = lazyNamed(() => import('@/layouts/AdminLayout.jsx'), 'AdminLayout');
 
 // Customer routes are split too: opening one page should not download every booking, profile, partner,
 // hotel-detail and map screen up front. CustomerLayout keeps the navigation visible while a chunk loads.
@@ -136,7 +136,9 @@ export function App() {
         path="admin"
         element={
           <RequireAuth staff>
-            <AdminLayout />
+            <Suspense fallback={<FullPageSpinner label="Loading workspace" />}>
+              <AdminLayout />
+            </Suspense>
           </RequireAuth>
         }
       >

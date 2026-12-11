@@ -13,18 +13,22 @@ export const searchController = {
   },
 
   async popularDestinations(req, res) {
+    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=60');
     return res.json(await hotelSearchService.popular(req.validated.query.limit));
   },
 
   async popularAreas(req, res) {
+    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=60');
     return res.json(await hotelSearchService.popularAreas(req.validated.query.limit));
   },
 
   async stayTypes(req, res) {
+    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=60');
     return res.json(await hotelSearchService.stayTypes(req.validated.query.limit));
   },
 
   async publicStats(_req, res) {
+    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=60');
     return res.json(await hotelSearchService.stats());
   },
 

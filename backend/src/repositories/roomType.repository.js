@@ -115,6 +115,24 @@ export const roomTypeRepository = {
     return rows;
   },
 
+  async listAmenitiesForRoomTypes(roomTypeIds, client = pool) {
+    if (!roomTypeIds?.length) return new Map();
+    const { rows } = await client.query(
+      `SELECT ra.room_type_id, a.code, a.name, a.category
+         FROM room_amenities ra JOIN amenities a ON a.id = ra.amenity_id
+        WHERE ra.room_type_id = ANY($1::bigint[])
+        ORDER BY a.category, a.name`,
+      [roomTypeIds],
+    );
+    const map = new Map();
+    for (const row of rows) {
+      const list = map.get(row.room_type_id) ?? [];
+      list.push({ code: row.code, name: row.name, category: row.category });
+      map.set(row.room_type_id, list);
+    }
+    return map;
+  },
+
   async replaceAmenities(client, roomTypeId, amenityIds) {
     await client.query(`DELETE FROM room_amenities WHERE room_type_id = $1`, [roomTypeId]);
     if (amenityIds.length === 0) return;
@@ -132,6 +150,24 @@ export const roomTypeRepository = {
       [roomTypeId],
     );
     return rows;
+  },
+
+  async listImagesForRoomTypes(roomTypeIds, client = pool) {
+    if (!roomTypeIds?.length) return new Map();
+    const { rows } = await client.query(
+      `SELECT id, room_type_id, storage_key, alt_text, mime_type, byte_size, sort_order, is_cover
+         FROM room_images
+        WHERE room_type_id = ANY($1::bigint[]) AND deleted_at IS NULL
+        ORDER BY is_cover DESC, sort_order ASC, id ASC`,
+      [roomTypeIds],
+    );
+    const map = new Map();
+    for (const row of rows) {
+      const list = map.get(row.room_type_id) ?? [];
+      list.push(row);
+      map.set(row.room_type_id, list);
+    }
+    return map;
   },
 
   async findImage(roomTypeId, imageId, client = pool) {

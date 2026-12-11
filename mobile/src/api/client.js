@@ -86,8 +86,10 @@ export async function loadStoredSession() {
 export async function persistSession(token, user) {
   accessToken = token;
   try {
-    await SecureStore.setItemAsync(ACCESS_TOKEN_KEY, token);
-    await SecureStore.setItemAsync(USER_KEY, JSON.stringify(user));
+    await Promise.all([
+      SecureStore.setItemAsync(ACCESS_TOKEN_KEY, token),
+      SecureStore.setItemAsync(USER_KEY, JSON.stringify(user)),
+    ]);
   } catch {
     // Secure storage can be unavailable in rare cases; the in-memory token still works for this session.
   }
@@ -104,8 +106,10 @@ export async function persistUser(user) {
 export async function clearSession() {
   accessToken = null;
   try {
-    await SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY);
-    await SecureStore.deleteItemAsync(USER_KEY);
+    await Promise.all([
+      SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY),
+      SecureStore.deleteItemAsync(USER_KEY),
+    ]);
   } catch {
     // Nothing to do if storage isn't available.
   }

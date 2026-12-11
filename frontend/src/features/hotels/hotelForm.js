@@ -135,6 +135,6 @@ export const FIELD_LABELS = {
 
 /** Fields shown on each workspace tab. The same form instance backs every tab. */
 export const TAB_FIELDS = {
-  overview: ['name', 'shortName', 'propertyType', 'starRating', 'petsAllowed', 'description', 'phone', 'email', 'website', 'checkInTime', 'checkOutTime'],
+  overview: ['name', 'shortName', 'propertyType', 'starRating', 'petsAllowed', 'description', 'phone', 'website', 'checkInTime', 'checkOutTime', 'email'],
   location: ['addressLine', 'area', 'city', 'state', 'countryCode', 'postalCode', 'locationUrl'],
 };

@@ -42,7 +42,7 @@ function renderControl(name, { register, disabled, invalid, ariaDescribedBy, pro
       </Select>
     );
   }
-  if (name === 'description') return <Textarea {...common} {...register(name)} />;
+  if (name === 'description') return <Textarea rows={2} {...common} {...register(name)} />;
   if (name === 'countryCode') return <Input {...common} maxLength={2} className="uppercase" {...register(name)} />;
   if (name === 'locationUrl') {
     return <Input {...common} type="url" inputMode="url" placeholder="https://maps.app.goo.gl/..." {...register(name)} />;
@@ -64,6 +64,9 @@ function renderControl(name, { register, disabled, invalid, ariaDescribedBy, pro
   if (name === 'checkInTime' || name === 'checkOutTime') {
     return <Input {...common} type="time" {...register(name)} />;
   }
+  if (name === 'email') {
+    return <Input {...common} type="email" inputMode="email" placeholder="hotel@example.com" {...register(name)} />;
+  }
   return <Input {...common} {...register(name)} />;
 }
 
@@ -76,14 +79,19 @@ export function HotelFieldsForm({ fields, form, hotel, disabled, onVerify, onAcc
   const errors = formState.errors;
 
   return (
-    <div className="grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
       {fields.map((name) => {
         const state = hotel?.fieldStates?.[name];
         const error = errors[name]?.message;
         const value = form.watch(name);
         const hasValue = String(value ?? '').trim() !== '';
         const canVerify = !disabled && hasValue && state?.status && state.status !== 'VERIFIED' && Boolean(onVerify);
-        const span = name === 'description' || name === 'addressLine' || name === 'locationUrl' ? 'sm:col-span-2' : '';
+        const span =
+          name === 'description'
+            ? 'sm:col-span-2 lg:col-span-3'
+            : name === 'addressLine' || name === 'locationUrl'
+              ? 'sm:col-span-2'
+              : '';
         const describedBy = error ? `${name}-error` : state?.hasSuggestion ? `${name}-suggestion` : undefined;
 
         return (
@@ -101,13 +109,13 @@ export function HotelFieldsForm({ fields, form, hotel, disabled, onVerify, onAcc
               {renderControl(name, { register, disabled, invalid: Boolean(error), ariaDescribedBy: describedBy, propertyTypeOptions, currentValue: value })}
             </FormField>
 
-            <div className="mt-1.5 flex flex-wrap items-center gap-2">
-              {canVerify && (
+            {canVerify && (
+              <div className="mt-1 flex flex-wrap items-center gap-2">
                 <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" loading={busyField === name} onClick={() => onVerify(name)}>
                   <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> Mark verified
                 </Button>
-              )}
-            </div>
+              </div>
+            )}
 
             {state?.hasSuggestion && (
               <div id={`${name}-suggestion`} className="mt-2 rounded-lg border border-warning-600/30 bg-warning-50 p-3 text-xs text-warning-600">
@@ -130,7 +138,7 @@ export function HotelFieldsForm({ fields, form, hotel, disabled, onVerify, onAcc
             )}
 
             {state?.status === 'MISSING' && !state?.hasSuggestion && (
-              <p className="mt-2 flex items-center gap-1 text-xs text-danger-600">
+              <p className="mt-1 flex items-center gap-1 text-xs text-danger-600">
                 <CircleAlert className="h-3.5 w-3.5" aria-hidden="true" /> Fill this in before publishing if it is required.
               </p>
             )}

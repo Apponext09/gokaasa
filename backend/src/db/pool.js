@@ -14,10 +14,11 @@ export const pool = new pg.Pool({
   password: config.database.password,
   ssl: config.database.ssl ? { rejectUnauthorized: config.isProduction } : undefined,
   // Provider content (names, descriptions, star glyphs) is Unicode. Set at connection start, never per query.
-  options: '-c client_encoding=UTF8',
+  options: '-c client_encoding=UTF8 -c statement_timeout=15000',
   max: 40,
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 5_000,
+  query_timeout: 15_000,
 });
 
 pool.on('error', (error) => {

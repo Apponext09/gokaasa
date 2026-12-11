@@ -4,6 +4,7 @@ const actorOf = (req) => ({ id: req.user.id, roles: req.user.roles, ip: req.ip }
 
 export const catalogController = {
   async publicList(req, res) {
+    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=60');
     return res.json({ items: await catalogService.list(req.validated.params.kind, { activeOnly: true }) });
   },
   async adminList(req, res) {
